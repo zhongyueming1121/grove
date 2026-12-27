@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "余烬",
+  "mode": "dark",
+  "colors": {
+    "sidebar": "#241F20",
+    "surface": "#30292A",
+    "text": "#F6EAE1",
+    "secondary": "#C9B6B0",
+    "border": "#554849",
+    "accent": "#F6AC7B",
+    "link": "#FFCB94",
+    "selection": "#EAA97F",
+    "selectionText": "#281B18",
+    "iteration1": "#A5C8FF",
+    "iteration2": "#9DDDBD",
+    "iteration3": "#F4C487"
+  }
+}

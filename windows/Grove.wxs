@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Grove" Language="1033" Version="$(var.GroveVersion)" Manufacturer="Grove"
+           UpgradeCode="79BBA97C-45BA-4AD6-B656-6DF8CDAF3C6B">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Grove is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Grove.ico" SourceFile="assets\Grove.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Grove.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLDIR" Name="Grove">
+          <Component Id="GroveDesktop" Guid="72FD1B74-5C01-430B-B73F-D1BA12B3BA86" Win64="yes">
+            <File Id="GroveExe" Name="Grove.exe" Source="$(var.GroveExe)" />
+            <Shortcut Id="StartGrove" Directory="ProgramMenuFolder" Name="Grove" Target="[#GroveExe]"
+                      WorkingDirectory="INSTALLDIR" Icon="Grove.ico" />
+            <RemoveFolder Id="RemoveGrove" On="uninstall" />
+            <RegistryValue Root="HKCU" Key="Software\Grove" Name="Version" Value="[ProductVersion]" Type="string" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="Desktop" Title="Grove" Level="1">
+      <ComponentRef Id="GroveDesktop" />
+    </Feature>
+  </Product>
+</Wix>

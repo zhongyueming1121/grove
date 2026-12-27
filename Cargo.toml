@@ -1,0 +1,51 @@
+[package]
+name = "grove"
+version = "0.14.0"
+edition = "2024"
+description = "A native Git worktree and task navigator for macOS and Windows"
+repository = "https://github.com/zhongyueming1121/grove"
+readme = "README.md"
+keywords = ["git", "worktree", "desktop", "gpui"]
+categories = ["development-tools"]
+publish = false
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui-kit", "dep:notify"]
+driver = ["desktop", "gpui-kit/driver"]
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["component", "assets", "gpui-pre"], optional = true }
+git2 = { version = "0.20", default-features = false }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+tempfile = "3"
+walkdir = "2"
+futures = "0.3"
+notify = { version = "9.0.1", optional = true }
+dunce = "1"
+url = "2"
+roxmltree = "0.21"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61.2", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+[[bin]]
+name = "grove"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"

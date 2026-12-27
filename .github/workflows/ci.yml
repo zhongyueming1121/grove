@@ -1,0 +1,43 @@
+name: Rust checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Locate Windows SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory |
+            Sort-Object Name -Descending |
+            Where-Object { (Test-Path "$_\x64\rc.exe") -and (Test-Path "$_\x64\fxc.exe") } |
+            Select-Object -First 1
+          if (!$sdk) { throw "Windows SDK is missing" }
+          "$sdk\x64" >> $env:GITHUB_PATH
+      - name: Install Rust components
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - name: Format
+        run: cargo +stable fmt --all --check
+      - name: Lint
+        run: cargo +stable clippy --locked --all-targets --features driver -- -D warnings
+      - name: Test
+        run: cargo +stable test --locked --features driver

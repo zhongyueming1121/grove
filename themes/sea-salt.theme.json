@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "海盐",
+  "mode": "light",
+  "colors": {
+    "sidebar": "#E4F1F0",
+    "surface": "#F9FDFC",
+    "text": "#14373C",
+    "secondary": "#506D70",
+    "border": "#C1DAD8",
+    "accent": "#126A72",
+    "link": "#12698C",
+    "selection": "#155E63",
+    "selectionText": "#FFFFFF",
+    "iteration1": "#1C6698",
+    "iteration2": "#13654B",
+    "iteration3": "#905421"
+  }
+}

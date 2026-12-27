@@ -1,0 +1,27 @@
+#include "grove-version.h"
+1 ICON "assets/Grove.ico"
+
+1 VERSIONINFO
+FILEVERSION GROVE_FILE_VERSION
+PRODUCTVERSION GROVE_FILE_VERSION
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Grove"
+            VALUE "FileDescription", "Grove"
+            VALUE "FileVersion", GROVE_VERSION
+            VALUE "InternalName", "Grove"
+            VALUE "OriginalFilename", "Grove.exe"
+            VALUE "ProductName", "Grove"
+            VALUE "ProductVersion", GROVE_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

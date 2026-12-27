@@ -1,0 +1,36 @@
+name: Bug report
+description: Report an unexpected behavior using a disposable repository.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: For security issues, use SECURITY.md. Remove private data from any example.
+  - type: input
+    id: version
+    attributes:
+      label: Grove version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS on Apple silicon
+        - Windows x64
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the scan mode, repository layout and display scale if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
