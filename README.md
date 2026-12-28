@@ -55,4 +55,4 @@ See [Contributing](CONTRIBUTING.md) for isolated fixtures, native packaging and 
 
 ## License
 
-This source snapshot is private for review. No open-source license has been granted yet. See [LICENSE](LICENSE).
+Grove’s source code is publicly visible. All rights reserved. This repository grants no open-source or commercial license. See [LICENSE](LICENSE).

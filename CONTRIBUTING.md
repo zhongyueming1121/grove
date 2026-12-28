@@ -1,6 +1,6 @@
 # Contributing to Grove
 
-Grove is currently under private review. These guidelines cover work by authorized reviewers. Discuss a change with the maintainer before submitting code while the project license is pending. Please read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
+Grove’s source code is publicly visible. Please review the [license notice](LICENSE) and discuss licensing terms with the maintainer before submitting code. Please read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
 
 ## Make a focused change
 

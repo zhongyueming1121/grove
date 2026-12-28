@@ -55,4 +55,4 @@ cargo test --locked --features driver
 
 ## 授权
 
-源码目前仅供私有审阅，尚未授予开源许可。详见 [LICENSE](LICENSE)。
+Grove 源码公开可查阅，版权所有者保留所有权利。本仓库未授予开源许可或商业使用许可。详见 [LICENSE](LICENSE)。
