@@ -24,7 +24,7 @@ impl Grove {
             && (!s.linked
                 || current.linked
                     && (!s.nested || current.nested && s.nested_depth <= current.nested_depth))
-            && !self.errors.iter().any(|e| e.starts_with("扫描 · "))
+            && !self.errors.iter().any(|e| scan_error(e))
             && !self.trees.iter().any(|t| t.unverified);
         let snapshot = subset.then(|| self.trees.clone());
         let task = cx.background_executor().spawn(async move {
@@ -65,20 +65,20 @@ impl Grove {
                 .child(self.btn(
                     "ws-rules",
                     if self.workspace_ui.rules {
-                        "⌄  任务识别规则"
+                        tr("⌄  任务识别规则")
                     } else {
-                        "›  任务识别规则"
+                        tr("›  任务识别规则")
                     },
                     false,
                     cx,
                 ))
                 .child(flex())
-                .child(self.muted("标签优先 · 分支与目录补充")),
+                .child(self.muted(tr("标签优先 · 分支与目录补充"))),
         );
         if !self.workspace_ui.rules {
             return page;
         }
-        page=page.child(self.hint("先读有效标签，再看 task/ 分支，其余按下列顺序匹配。{task} 取一段目录名，** 匹配任意层级。"));
+        page=page.child(self.hint(tr("先读有效标签，再看 task/ 分支，其余按下列顺序匹配。{task} 取一段目录名，** 匹配任意层级。")));
         let mut matched = vec![Vec::new(); s.task_rules.len()];
         for t in rows {
             if t.tag.valid().is_some_and(|l| !l.task_id.trim().is_empty())
@@ -95,13 +95,17 @@ impl Grove {
         }
         for (i, rule) in s.task_rules.iter().enumerate() {
             let hint = if !rule.enabled {
-                "已停用".to_owned()
+                tr("已停用").to_owned()
             } else if waiting {
-                "核对中…".to_owned()
+                tr("核对中…").to_owned()
             } else if let Some(first) = matched[i].first() {
-                format!("{} 棵匹配　示例 {first}", matched[i].len())
+                tr_format!(
+                    "{} 棵匹配　示例 {first}",
+                    "{} matches · e.g. {first}",
+                    matched[i].len()
+                )
             } else {
-                "0 棵匹配".into()
+                tr("0 棵匹配").into()
             };
             page = page.child(
                 self.setting_line()
@@ -118,25 +122,27 @@ impl Grove {
                             .child(self.muted(hint).ml(self.unit(21.))),
                     )
                     .when(i > 0, |d| {
-                        d.child(self.btn(format!("task-up:{i}"), "上移", false, cx))
+                        d.child(self.btn(format!("task-up:{i}"), tr("上移"), false, cx))
                     })
                     .when(i + 1 < s.task_rules.len(), |d| {
-                        d.child(self.btn(format!("task-down:{i}"), "下移", false, cx))
+                        d.child(self.btn(format!("task-down:{i}"), tr("下移"), false, cx))
                     })
-                    .child(self.btn(format!("form:task-rule:{i}"), "编辑", false, cx))
-                    .child(self.btn(format!("task-remove:{i}"), "移除", false, cx)),
+                    .child(self.btn(format!("form:task-rule:{i}"), tr("编辑"), false, cx))
+                    .child(self.btn(format!("task-remove:{i}"), tr("移除"), false, cx)),
             );
         }
         page.child(row().mt(self.unit(12.)).child(self.outline(
             "form:task-rule:new",
-            "＋ 添加规则",
+            tr("＋ 添加规则"),
             cx,
         )))
     }
     pub(super) fn scan_help(&self) -> impl IntoElement + use<> {
         let id = "linked-tree-help";
         let tip = "linked-tree-tip";
-        let help = "智能扫描会核对 Git 登记，寻找同一本地仓库在其他位置的工作树。独立克隆可用额外目录补充。指定目录模式仅扫描已添加的位置。";
+        let help = tr(
+            "智能扫描会核对 Git 登记，寻找同一本地仓库在其他位置的工作树。独立克隆可用额外目录补充。指定目录模式仅扫描已添加的位置。",
+        );
         let p = self.pal;
         let z = self.layout.z;
         row()
@@ -174,7 +180,7 @@ impl Grove {
         &self,
         label: &str,
         cmd: &'static str,
-        values: &'static [&'static str],
+        values: &[&str],
         active: usize,
         cx: &Cx,
     ) -> Div {
@@ -192,11 +198,11 @@ impl Grove {
                     .mb(self.unit(10.))
                     .gap(self.unit(4.))
                     .child(
-                        self.btn("by-language", "按语言", !self.project_tab, cx)
+                        self.btn("by-language", tr("按语言"), !self.project_tab, cx)
                             .px(self.unit(17.)),
                     )
                     .child(
-                        self.btn("by-project", "按项目", self.project_tab, cx)
+                        self.btn("by-project", tr("按项目"), self.project_tab, cx)
                             .px(self.unit(17.)),
                     ),
             );
@@ -205,20 +211,19 @@ impl Grove {
             1 => {
                 page = page
                     .child(self.options(
-                        "界面缩放",
+                        tr("界面缩放"),
                         "zoom",
                         &["90%", "100%", "110%", "125%", "150%"],
                         ZOOMS.iter().position(|v| *v == s.zoom).unwrap_or(1),
                         cx,
                     ))
-                    .child(self.hint(format!(
-                        "窗口可用空间约 {} × {}。文字、图标和控件同步缩放。",
+                    .child(self.hint(tr_format!("窗口可用空间约 {} × {}。文字、图标和控件同步缩放。", "Available space is about {} × {}. Text, icons and controls scale together.",
                         self.layout.width as u32, self.layout.height as u32
                     )))
                     .child(self.options(
-                        "列表密度",
+                        tr("列表密度"),
                         "density",
-                        &["紧凑 · 23 px", "标准 · 27 px", "宽松 · 31 px"],
+                        &[tr("紧凑 · 23 px"), tr("标准 · 27 px"), tr("宽松 · 31 px")],
                         s.density,
                         cx,
                     ));
@@ -227,17 +232,24 @@ impl Grove {
             0 => {
                 page = page
                     .child(self.options(
-                        "主视图",
+                        "界面语言 / Language",
+                        "ui-language",
+                        &["简体中文", "English"],
+                        usize::from(s.language == Language::English),
+                        cx,
+                    ))
+                    .child(self.options(
+                        tr("主视图"),
                         "surface",
-                        &["任务", "工作树"],
+                        &[tr("任务"), tr("工作树")],
                         usize::from(!s.task_view),
                         cx,
                     ))
-                    .child(self.options("工作树分组", "group", &GROUPS, s.group, cx))
+                    .child(self.options(tr("工作树分组"), "group", &GROUPS, s.group, cx))
                     .child(self.options(
-                        "侧栏页签",
+                        tr("侧栏页签"),
                         "sidebar",
-                        &["仓库", "任务", "迭代"],
+                        &[tr("仓库"), tr("任务"), tr("迭代")],
                         if s.iteration_tab {
                             2
                         } else {
@@ -246,24 +258,24 @@ impl Grove {
                         cx,
                     ))
                     .child(self.options(
-                        "任务分组",
+                        tr("任务分组"),
                         "task-groups",
-                        &["平铺任务", "按迭代分组"],
+                        &[tr("平铺任务"), tr("按迭代分组")],
                         s.by_iteration as usize,
                         cx,
                     ))
                     .child(self.options(
-                        "时间依据",
+                        tr("时间依据"),
                         "time",
-                        &["最近提交", "创建时间"],
+                        &[tr("最近提交"), tr("创建时间")],
                         s.created as usize,
                         cx,
                     ))
-                    .child(self.hint("记住视图、分组、侧栏和时间依据。重启清空搜索和筛选。"));
-                page = page.child(self.sub("布局"));
+                    .child(self.hint(tr("记住视图、分组、侧栏和时间依据。重启清空搜索和筛选。")));
+                page = page.child(self.sub(tr("布局")));
                 for (label, id, action) in [
-                    ("左右分栏", "pref:panes", "还原栏宽"),
-                    ("工作树列宽", "pref:widths", "还原列宽"),
+                    (tr("左右分栏"), "pref:panes", tr("还原栏宽")),
+                    (tr("工作树列宽"), "pref:widths", tr("还原列宽")),
                 ] {
                     page = page.child(
                         self.setting_line()
@@ -275,20 +287,20 @@ impl Grove {
             }
             2 => page = self.workspace_page(page, cx),
             4 => {
-                page=page.child(self.sub("迭代"))
-                    .child(self.setting_line().child(self.checkbox("pref:prefix","从分支名前缀解析迭代",s.prefix,cx)))
-                    .child(self.hint("优先使用标签中的 iteration，缺失时才读取分支开头的四段数字。"))
-                    .child(self.sub("继续开发"))
-                    .child(self.hint("默认打开上次使用的项目。首次优先选择有未提交改动的项目。同一路径只打开一次。"));
+                page=page.child(self.sub(tr("迭代")))
+                    .child(self.setting_line().child(self.checkbox("pref:prefix",tr("从分支名前缀解析迭代"),s.prefix,cx)))
+                    .child(self.hint(tr("优先使用标签中的 iteration，缺失时才读取分支开头的四段数字。")))
+                    .child(self.sub(tr("继续开发")))
+                    .child(self.hint(tr("默认打开上次使用的项目。首次优先选择有未提交改动的项目。同一路径只打开一次。")));
                 for (key, label, on) in [
-                    ("last", "打开上次使用的项目", s.resume.last),
-                    ("changed", "打开所有有改动的项目", s.resume.changed),
-                    ("record", "打开任务记录", s.resume.record),
-                    ("folder", "打开任务工作区目录", s.resume.folder),
-                    ("terminal", "在任务工作区打开终端", s.resume.terminal),
+                    ("last", tr("打开上次使用的项目"), s.resume.last),
+                    ("changed", tr("打开所有有改动的项目"), s.resume.changed),
+                    ("record", tr("打开任务记录"), s.resume.record),
+                    ("folder", tr("打开任务工作区目录"), s.resume.folder),
+                    ("terminal", tr("在任务工作区打开终端"), s.resume.terminal),
                     (
                         "links",
-                        "打开任务记录中的 HTTPS 链接（最多 8 个）",
+                        tr("打开任务记录中的 HTTPS 链接（最多 8 个）"),
                         s.resume.links,
                     ),
                 ] {
@@ -305,9 +317,9 @@ impl Grove {
                 page = self.task_rules_page(page, cx);
             }
             3 if !self.project_tab => {
-                page = page.child(
-                    self.hint("按项目类型指定默认应用。已单独设置的项目保留自己的打开方式。"),
-                );
+                page = page.child(self.hint(tr(
+                    "按项目类型指定默认应用。已单独设置的项目保留自己的打开方式。",
+                )));
                 for lang in LANGS
                     .into_iter()
                     .chain(s.rules.values().map(String::as_str))
@@ -323,12 +335,12 @@ impl Grove {
                                     .rounded_full()
                                     .bg(rgb(lang_color(lang))),
                             )
-                            .child(text(lang))
+                            .child(text(i18n::project_type(lang)))
                             .child(flex())
                             .child(
                                 self.btn(
                                     format!("apps:lang:{lang}"),
-                                    name(Path::new(s.default_app(lang))),
+                                    i18n::app_name(s.default_app(lang)),
                                     false,
                                     cx,
                                 )
@@ -345,19 +357,19 @@ impl Grove {
                             ),
                     )
                 }
-                page = page.child(self.sub("添加语言或项目类型")).child(
+                page = page.child(self.sub(tr("添加语言或项目类型"))).child(
                     row()
                         .flex_wrap()
                         .mt(self.unit(6.))
-                        .child(self.btn("form:rule", "＋ 添加识别规则", false, cx))
-                        .child(self.btn("form:command", "＋ 命令行应用", false, cx)),
+                        .child(self.btn("form:rule", tr("＋ 添加识别规则"), false, cx))
+                        .child(self.btn("form:command", tr("＋ 命令行应用"), false, cx)),
                 );
                 for (k, v) in &s.rules {
                     page = page.child(
                         row()
                             .child(text(format!("{k}    →   {v}")))
                             .child(flex())
-                            .child(self.btn(format!("delrule:{k}"), "移除规则", false, cx)),
+                            .child(self.btn(format!("delrule:{k}"), tr("移除规则"), false, cx)),
                     )
                 }
                 for (k, v) in &s.commands {
@@ -366,8 +378,8 @@ impl Grove {
                             .child(text(k))
                             .child(self.muted(display(&v.program)))
                             .child(flex())
-                            .child(self.btn(format!("test:{k}"), "预览试开", false, cx))
-                            .child(self.btn(format!("delcmd:{k}"), "移除", false, cx)),
+                            .child(self.btn(format!("test:{k}"), tr("预览试开"), false, cx))
+                            .child(self.btn(format!("delcmd:{k}"), tr("移除"), false, cx)),
                     )
                 }
             }
@@ -390,7 +402,9 @@ impl Grove {
                 let narrow = self.layout.width < 650.;
                 let (tw, aw) = if narrow { (104., 136.) } else { (139., 185.) };
                 page = page
-                    .child(self.hint("同一远端的克隆共用打开方式。点击数量查看各工作树的位置。"))
+                    .child(self.hint(tr(
+                        "同一远端的克隆共用打开方式。点击数量查看各工作树的位置。",
+                    )))
                     .child(
                         row()
                             .gap(self.unit(10.))
@@ -403,20 +417,25 @@ impl Grove {
                                         .cleanable(true),
                                 ),
                             )
-                            .child(self.muted(format!("{} / {} 个项目", sorted.len(), total))),
+                            .child(self.muted(tr_format!(
+                                "{} / {} 个项目",
+                                "{} / {} projects",
+                                sorted.len(),
+                                total
+                            ))),
                     )
                     .child(
                         self.setting_line()
-                            .child(self.muted("项目名称").flex_1())
-                            .child(self.muted("克隆 / 工作树").w(self.unit(85.)))
-                            .child(self.muted("类型").w(self.unit(tw)))
-                            .child(self.muted("打开方式").w(self.unit(aw))),
+                            .child(self.muted(tr("项目名称")).flex_1())
+                            .child(self.muted(tr("克隆 / 工作树")).w(self.unit(85.)))
+                            .child(self.muted(tr("类型")).w(self.unit(tw)))
+                            .child(self.muted(tr("打开方式")).w(self.unit(aw))),
                     );
                 if sorted.is_empty() {
                     page = page.child(self.hint(if total == 0 {
-                        "尚未发现项目"
+                        tr("尚未发现项目")
                     } else {
-                        "没有匹配的项目"
+                        tr("没有匹配的项目")
                     }));
                 }
                 for mut members in sorted {
@@ -442,7 +461,7 @@ impl Grove {
                     let expanded = self.expanded_project == key;
                     let mut choices = vec![(
                         format!("repo-type:{}", serde_json::json!([key, ""])),
-                        format!("自动 · {}", t.detected),
+                        tr_format!("自动 · {}", "Auto · {}", i18n::project_type(&t.detected)),
                     )];
                     let mut active = 0;
                     for lang in LANGS
@@ -456,16 +475,16 @@ impl Grove {
                         }
                         choices.push((
                             format!("repo-type:{}", serde_json::json!([key, lang])),
-                            lang.to_owned(),
+                            i18n::project_type(lang).to_owned(),
                         ));
                     }
-                    let app = name(Path::new(s.app(t)));
+                    let app = i18n::app_name(s.app(t));
                     let label = if app_conflict {
-                        "待确认".to_owned()
+                        tr("待确认").to_owned()
                     } else if s.repo_apps.contains_key(key) {
                         app
                     } else {
-                        format!("跟随 · {app}")
+                        tr_format!("跟随 · {app}", "Default · {app}")
                     };
                     page = page.child(
                         self.setting_line()
@@ -475,7 +494,7 @@ impl Grove {
                                     .min_w_0()
                                     .child(text(t.repo_label()))
                                     .when(type_conflict || app_conflict, |d| {
-                                        d.child(self.muted("待确认 · 展开查看原值"))
+                                        d.child(self.muted(tr("待确认 · 展开查看原值")))
                                     }),
                             )
                             .child(
@@ -511,13 +530,21 @@ impl Grove {
                     );
                     if expanded {
                         page = page.child(
-                            self.hint(format!("{clones} 个克隆 · {} 棵工作树", members.len()))
-                                .mb_0(),
+                            self.hint(tr_format!(
+                                "{clones} 个克隆 · {} 棵工作树",
+                                "{clones} clones · {} worktrees",
+                                members.len()
+                            ))
+                            .mb_0(),
                         );
                         for m in members {
                             let mut line = display(&m.path);
                             if app_conflict || type_conflict {
-                                line.push_str(&format!("　{} · {}", m.language(s), s.app(m)))
+                                line.push_str(&format!(
+                                    "　{} · {}",
+                                    i18n::project_type(m.language(s)),
+                                    i18n::app_name(s.app(m))
+                                ))
                             }
                             page = page.child(
                                 self.hint(line)
@@ -531,15 +558,19 @@ impl Grove {
             }
             7 => return self.ai_page(page, cx),
             5 => {
-                page=page.child(self.hint("taskName 写任务目标，name 写当前工作树的职责。任务目标未知时省略 taskName。AI 只填写明确的迭代。"))
-                    .child(div().flex_none().bg(rgb(p[0])).border_1().border_color(rgb(p[4])).rounded(self.unit(6.)).p(self.unit(12.)).line_height(self.unit(20.)).child(AI_RULE))
+                page=page.child(self.hint(tr("taskName 写任务目标，name 写当前工作树的职责。任务目标未知时省略 taskName。AI 只填写明确的迭代。")))
+                    .child(div().flex_none().bg(rgb(p[0])).border_1().border_color(rgb(p[4])).rounded(self.unit(6.)).p(self.unit(12.)).line_height(self.unit(20.)).child(tr(AI_RULE)))
                     .child(row().flex_wrap().gap(self.unit(8.)).mt(self.unit(10.))
-                        .child(self.outline("copy-ai","复制 AI 提示词",cx))
+                        .child(self.outline("copy-ai",tr("复制 AI 提示词"),cx))
                         );
             }
             _ => {
                 let enabled = s.shortcuts;
-                let state = if enabled { "已开启" } else { "已关闭" };
+                let state = if enabled {
+                    tr("已开启")
+                } else {
+                    tr("已关闭")
+                };
                 let toggle = row()
                     .w(self.unit(32.))
                     .h(self.unit(19.))
@@ -563,32 +594,35 @@ impl Grove {
                     .child(
                         self.setting_line()
                             .id("pref:shortcuts")
-                            .aria_label(format!("启用应用快捷键，{state}"))
+                            .aria_label(tr_format!(
+                                "启用应用快捷键，{state}",
+                                "App shortcuts, {state}"
+                            ))
                             .cursor_pointer()
-                            .child(text("启用应用快捷键").font_weight(FontWeight::SEMIBOLD))
+                            .child(text(tr("启用应用快捷键")).font_weight(FontWeight::SEMIBOLD))
                             .child(flex())
                             .child(toggle)
                             .on_click(cx.listener(|v, _, w, cx| v.act("pref:shortcuts", w, cx)))
                             .test_support(),
                     )
-                    .child(self.hint("仅在 Grove 窗口处于前台时生效。"));
+                    .child(self.hint(tr("仅在 Grove 窗口处于前台时生效。")));
                 for (label, key) in [
-                    ("搜索工作树", "⌘F  或  /"),
-                    ("快速打开项目", "⌘K"),
-                    ("收藏或取消收藏任务", "空格"),
-                    ("切换侧栏 / 详情栏", "⌘B  /  ⌘I"),
-                    ("后退 / 前进", "⌘[  /  ⌘]"),
+                    (tr("搜索工作树"), tr("⌘F  或  /")),
+                    (tr("快速打开项目"), "⌘K"),
+                    (tr("收藏或取消收藏任务"), tr("空格")),
+                    (tr("切换侧栏 / 详情栏"), "⌘B  /  ⌘I"),
+                    (tr("后退 / 前进"), "⌘[  /  ⌘]"),
                     (
-                        "复制路径",
+                        tr("复制路径"),
                         if cfg!(windows) {
                             "Ctrl+Shift+C"
                         } else {
                             "⌘⇧C"
                         },
                     ),
-                    ("刷新", "⌘R"),
-                    ("设置", "⌘,"),
-                    ("帮助", "F1"),
+                    (tr("刷新"), "⌘R"),
+                    (tr("设置"), "⌘,"),
+                    (tr("帮助"), "F1"),
                 ] {
                     page = page.child(
                         self.setting_line()
@@ -605,9 +639,9 @@ impl Grove {
                             ),
                     )
                 }
-                page = page.child(self.sub("始终可用")).child(
-                    self.hint("方向键移动，回车确认，Esc 返回。文本编辑和系统窗口操作不受影响。"),
-                );
+                page = page.child(self.sub(tr("始终可用"))).child(self.hint(tr(
+                    "方向键移动，回车确认，Esc 返回。文本编辑和系统窗口操作不受影响。",
+                )));
             }
         }
         page
@@ -615,24 +649,24 @@ impl Grove {
     pub(super) fn form_page(&self, mut page: Div, kind: &str, cx: &Cx) -> Div {
         let (op, _) = kind.split_once(':').unwrap_or((kind, ""));
         let labels: &[&str] = match op {
-            "session-link" => &["会话 ID 或 Codex 链接", "显示名称（可选）"],
-            "session-name" => &["仅在 Grove 中显示"],
+            "session-link" => &[tr("会话 ID 或 Codex 链接"), tr("显示名称（可选）")],
+            "session-name" => &[tr("仅在 Grove 中显示")],
             "date" => &[
-                "开始日期或时间　YYYY-MM-DD HH:MM",
-                "结束日期或时间　包含最后一分钟",
+                tr("开始日期或时间　YYYY-MM-DD HH:MM"),
+                tr("结束日期或时间　包含最后一分钟"),
             ],
-            "color" => &["颜色值　#RRGGBB"],
-            "root" | "extra" => &["文件夹绝对路径，支持 ~/"],
-            "exclude" => &["排除目录的绝对路径，支持 ~/"],
-            "alias" => &["目录别名"],
-            "task-rule" => &["任务目录规则，例如 **/runs/{task}/**"],
+            "color" => &[tr("颜色值　#RRGGBB")],
+            "root" | "extra" => &[tr("文件夹绝对路径，支持 ~/")],
+            "exclude" => &[tr("排除目录的绝对路径，支持 ~/")],
+            "alias" => &[tr("目录别名")],
+            "task-rule" => &[tr("任务目录规则，例如 **/runs/{task}/**")],
 
-            "rule" => &["完整文件名或扩展名，如 .py", "语言或项目类型"],
+            "rule" => &[tr("完整文件名或扩展名，如 .py"), tr("语言或项目类型")],
 
             "command" => &[
-                "应用名称",
-                "可执行文件绝对路径",
-                "参数 JSON 数组　{path} 为项目路径",
+                tr("应用名称"),
+                tr("可执行文件绝对路径"),
+                tr("参数 JSON 数组　{path} 为项目路径"),
             ],
             _ => &[],
         };
@@ -641,14 +675,14 @@ impl Grove {
         }
         if op == "test" {
             page = page
-                .child("确认使用以下程序与参数实际打开项目？")
+                .child(tr("确认使用以下程序与参数实际打开项目？"))
                 .child(self.editing.clone())
         }
         for (i, label) in labels.iter().enumerate() {
             page = page.child(self.sub(*label)).child(self.field(i))
         }
         if op == "command" {
-            page = page.child(self.btn("browse-exe", "选择可执行文件…", false, cx))
+            page = page.child(self.btn("browse-exe", tr("选择可执行文件…"), false, cx))
         }
         if op == "color"
             && let Some(c) = theme::hex(&self.field_values[0])
@@ -739,10 +773,10 @@ impl Grove {
         if matches!(op, "session-link" | "session-name") {
             ensure!(
                 self.form_parent == Panel::Sessions && !self.active_task.is_empty(),
-                "请重新选择任务"
+                tr("请重新选择任务")
             );
             if op == "session-name" {
-                ensure!(!a.is_empty(), "请输入会话显示名称");
+                ensure!(!a.is_empty(), tr("请输入会话显示名称"));
                 self.save_session(rest, &a)?;
             } else {
                 self.add_manual_session(&a, &b)?;
@@ -762,7 +796,7 @@ impl Grove {
         let s = self.draft.as_mut().unwrap();
         match op {
             "color" => {
-                ensure!(theme::hex(&a).is_some(), "请输入 #RRGGBB 颜色值");
+                ensure!(theme::hex(&a).is_some(), tr("请输入 #RRGGBB 颜色值"));
                 self.field_values[0] = a;
                 self.preview_color()
             }
@@ -772,7 +806,7 @@ impl Grove {
                 } else {
                     PathBuf::from(a)
                 };
-                ensure!(path.is_absolute(), "请输入绝对路径");
+                ensure!(path.is_absolute(), tr("请输入绝对路径"));
                 match op {
                     "extra" => s.add_extra(&path)?,
                     "exclude" => s.exclude(&path)?,
@@ -784,14 +818,17 @@ impl Grove {
                 let pattern = a.replace('\\', "/");
                 ensure!(
                     grove::discovery::TaskRule::valid(&pattern),
-                    "请填写一个 {{task}}，不能包含空段或上级路径"
+                    tr_format!(
+                        "请填写一个 {{task}}，不能包含空段或上级路径",
+                        "Use one {{task}} and no empty or parent segments"
+                    )
                 );
                 ensure!(
                     !s.task_rules
                         .iter()
                         .enumerate()
                         .any(|(i, r)| (rest == "new" || n != i) && r.pattern == pattern),
-                    "已存在相同规则"
+                    tr("已存在相同规则")
                 );
                 if rest == "new" {
                     s.task_rules.push(grove::discovery::TaskRule {
@@ -805,17 +842,17 @@ impl Grove {
             "rule" => {
                 ensure!(
                     !a.is_empty() && !a.contains('/') && !b.is_empty(),
-                    "请填写有效的文件名与语言"
+                    tr("请填写有效的文件名与语言")
                 );
                 s.rules.insert(a, b);
             }
             "command" => {
                 ensure!(
                     !a.is_empty() && a != launcher::FILE_MANAGER,
-                    "请填写应用名称"
+                    tr("请填写应用名称")
                 );
                 let args: Vec<String> = serde_json::from_str(&self.fields[2].read(cx).value())
-                    .map_err(|_| anyhow::anyhow!("请填写参数字符串数组"))?;
+                    .map_err(|_| anyhow::anyhow!(tr("请填写参数字符串数组")))?;
                 let spec = launcher::CommandSpec {
                     program: b.into(),
                     args,
@@ -824,10 +861,10 @@ impl Grove {
                 s.commands.insert(a, spec);
             }
             "test" => {
-                let i = current.ok_or_else(|| anyhow::anyhow!("请选择一个项目"))?;
+                let i = current.ok_or_else(|| anyhow::anyhow!(tr("请选择一个项目")))?;
                 let t = &self.trees[i];
                 launcher::launch(t, s, rest)?;
-                self.toast("已发起试开", cx)
+                self.toast(tr("已发起试开"), cx)
             }
             _ => (),
         }
@@ -842,7 +879,14 @@ impl Grove {
         };
         let path = Path::new(value);
         if path.is_absolute() && !launcher::valid_app(path) {
-            self.toast(format!("请选择有效的 .{} 应用", launcher::APP_EXT), cx);
+            self.toast(
+                tr_format!(
+                    "请选择有效的 .{} 应用",
+                    "Choose a valid .{} app",
+                    launcher::APP_EXT
+                ),
+                cx,
+            );
             return;
         }
         if scope == "once" {
@@ -888,7 +932,7 @@ impl Grove {
                 what,
                 "browse-root" | "browse-extra" | "browse-exclude" | "add-root" | "browse-theme"
             ),
-            prompt: Some("选择".into()),
+            prompt: Some(tr("选择").into()),
         });
         cx.spawn_in(w, async move |this, cx| {
             let result = picker.await;
@@ -960,7 +1004,7 @@ impl Grove {
         if let Some(s) = &mut self.draft {
             let errors = theme::load(path, s);
             if errors.is_empty() {
-                self.toast("已加载主题", cx)
+                self.toast(tr("已加载主题"), cx)
             } else {
                 self.toast(errors.join(" · "), cx)
             }
@@ -975,7 +1019,7 @@ impl Grove {
                 let out = std::fs::write(file, serde_json::to_vec_pretty(&t).unwrap());
                 let _ = this.update(cx, |v, cx| {
                     v.toast(
-                        out.map(|_| "已导出主题".to_owned())
+                        out.map(|_| tr("已导出主题").to_owned())
                             .unwrap_or_else(|e| e.to_string()),
                         cx,
                     );
@@ -1099,7 +1143,7 @@ impl Grove {
                     );
                     self.form(cmd, w, cx)
                 } else {
-                    self.toast("请先选择一个具体项目", cx)
+                    self.toast(tr("请先选择一个具体项目"), cx)
                 }
             }
             _ => {
@@ -1164,6 +1208,13 @@ impl Grove {
                         let (key, id) = arg.split_once(':').unwrap_or((arg, ""));
                         let val = id.parse::<usize>().unwrap_or_default();
                         match key {
+                            "ui-language" => {
+                                s.language = if val == 1 {
+                                    Language::English
+                                } else {
+                                    Language::Chinese
+                                }
+                            }
                             "surface" => s.task_view = val == 0,
                             "group" => s.group = val,
                             "density" => s.density = val,
@@ -1238,6 +1289,7 @@ impl Grove {
                     }
                     _ => (),
                 }
+                self.refresh_language(w, cx);
                 if op == "remove"
                     || matches!(cmd, "pref:linked" | "pref:nested")
                     || cmd.starts_with("pref:nested-depth:")

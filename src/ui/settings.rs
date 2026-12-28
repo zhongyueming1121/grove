@@ -76,7 +76,7 @@ impl Grove {
             .min_w_0()
             .gap(self.unit(3.))
             .id(SharedString::from(format!("theme:{id}")))
-            .aria_label(id)
+            .aria_label(tr(id))
             .cursor_pointer()
             .child(
                 row()
@@ -93,7 +93,7 @@ impl Grove {
             )
             .child(
                 row()
-                    .child(text(id))
+                    .child(text(tr(id)))
                     .child(flex())
                     .when(active, |d| d.child(icon("check", p[5], self.layout.z))),
             )
@@ -107,9 +107,9 @@ impl Grove {
         let follow = s.theme == "跟随系统";
         page = page.child(
             row()
-                .child(text("内置主题").font_weight(FontWeight::SEMIBOLD))
+                .child(text(tr("内置主题")).font_weight(FontWeight::SEMIBOLD))
                 .child(flex())
-                .child(self.checkbox("follow", "跟随系统", follow, cx)),
+                .child(self.checkbox("follow", tr("跟随系统"), follow, cx)),
         );
         for chunk in theme::PRESETS.chunks(if small { 2 } else { 3 }) {
             page = page.child(
@@ -125,11 +125,17 @@ impl Grove {
                 .flex_wrap()
                 .gap(self.unit(7.))
                 .mt(self.unit(12.))
-                .child(text("自定义颜色").font_weight(FontWeight::SEMIBOLD))
-                .child(self.muted(theme.name))
+                .child(text(tr("自定义颜色")).font_weight(FontWeight::SEMIBOLD))
+                .child(
+                    self.muted(if theme::PRESETS.iter().any(|(id, _)| *id == theme.name) {
+                        tr(&theme.name).to_owned()
+                    } else {
+                        theme.name
+                    }),
+                )
                 .child(flex())
-                .child(self.outline("reset-palette", "还原配色", cx))
-                .child(self.outline("export", "导出主题", cx)),
+                .child(self.outline("reset-palette", tr("还原配色"), cx))
+                .child(self.outline("export", tr("导出主题"), cx)),
         );
         let n = if small { 2 } else { 4 };
         for (k, chunk) in colors.chunks(n).enumerate() {
@@ -143,7 +149,7 @@ impl Grove {
                             .min_w_0()
                             .gap(self.unit(7.))
                             .id(SharedString::from(format!("form:color:{i}")))
-                            .aria_label(theme::NAMES[i])
+                            .aria_label(tr(theme::NAMES[i]))
                             .cursor_pointer()
                             .child(
                                 div()
@@ -154,7 +160,7 @@ impl Grove {
                                     .border_color(rgb(self.pal[4]))
                                     .bg(rgb(color)),
                             )
-                            .child(text(theme::NAMES[i]))
+                            .child(text(tr(theme::NAMES[i])))
                             .on_click(cx.listener(move |v, _, w, cx| {
                                 v.act(&format!("form:color:{i}"), w, cx)
                             }))
@@ -168,11 +174,11 @@ impl Grove {
                     .mt(self.unit(16.))
                     .flex_wrap()
                     .gap(self.unit(7.))
-                    .child(text("主题目录").font_weight(FontWeight::SEMIBOLD))
+                    .child(text(tr("主题目录")).font_weight(FontWeight::SEMIBOLD))
                     .child(flex())
-                    .child(self.outline("browse-theme", "导入文件…", cx))
-                    .child(self.outline("browse-themes", "选择目录…", cx))
-                    .child(self.outline("reload", "重新加载", cx)),
+                    .child(self.outline("browse-theme", tr("导入文件…"), cx))
+                    .child(self.outline("browse-themes", tr("选择目录…"), cx))
+                    .child(self.outline("reload", tr("重新加载"), cx)),
             )
             .child(
                 self.btn("theme-dir", display(&data_dir().join("themes")), false, cx)
@@ -180,7 +186,9 @@ impl Grove {
                     .px_0()
                     .mt(self.unit(6.)),
             )
-            .child(self.hint("点击路径打开目录。将 *.theme.json 放入该目录，重新加载后即可选用。"));
+            .child(self.hint(tr(
+                "点击路径打开目录。将 *.theme.json 放入该目录，重新加载后即可选用。",
+            )));
         for (id, custom) in &s.themes {
             page = page.child(self.btn(
                 format!("theme:{id}"),
@@ -335,7 +343,7 @@ impl Grove {
                     .border_r_1()
                     .overflow_y_scroll()
             })
-            .children(TABS.iter().enumerate().map(|(i, label)| {
+            .children(TABS.map(tr).iter().enumerate().map(|(i, label)| {
                 let active = self.tab == i;
                 row()
                     .id(SharedString::from(format!("tab:{i}")))
@@ -366,9 +374,9 @@ impl Grove {
             .py(self.unit(if small { 12. } else { 19. }))
             .child(
                 text(if self.tab == 2 && self.workspace_ui.detail.is_some() {
-                    "扫描详情"
+                    tr("扫描详情")
                 } else {
-                    TABS[self.tab]
+                    tr(TABS[self.tab])
                 })
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(self.unit(15.))
@@ -401,12 +409,12 @@ impl Grove {
             .border_color(rgb(p[4]))
             .child(icon("settings", p[2], l.z * 1.13))
             .child(
-                text("设置")
+                text(tr("设置"))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(self.unit(13.)),
             )
             .child(flex())
-            .child(self.sym("cancel", "window-close", "关闭", cx));
+            .child(self.sym("cancel", "window-close", tr("关闭"), cx));
         let foot = row()
             .h(self.unit(48.))
             .flex_none()
@@ -416,12 +424,12 @@ impl Grove {
             .border_t_1()
             .border_color(rgb(p[4]))
             .when(self.tab != 5, |d| {
-                d.child(self.outline("pref:reset", "恢复本页默认值", cx))
+                d.child(self.outline("pref:reset", tr("恢复本页默认值"), cx))
             })
             .child(flex())
-            .child(self.outline("escape", "取消", cx).w(self.unit(68.)))
+            .child(self.outline("escape", tr("取消"), cx).w(self.unit(68.)))
             .child(
-                self.btn("save", "保存", true, cx)
+                self.btn("save", tr("保存"), true, cx)
                     .w(self.unit(68.))
                     .h(self.unit(27.))
                     .justify_center()
@@ -443,7 +451,7 @@ impl Grove {
             .overflow_hidden()
             .text_size(self.unit(12.))
             .id("settings-dialog")
-            .aria_label("设置")
+            .aria_label(tr("设置"))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(head)
             .child(body)

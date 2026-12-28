@@ -277,6 +277,7 @@ impl Grove {
         if self.panel == Panel::Settings {
             self.stop_preview();
             self.draft = None;
+            self.refresh_language(w, cx);
             self.rebuild(false)
         }
         self.show(Panel::None, w, cx)
@@ -305,10 +306,10 @@ impl Grove {
                         v.prefs.opened(&t, Local::now().timestamp());
                         v.save();
                         v.rebuild(false);
-                        v.toast(format!("已打开 {what}"), cx)
+                        v.toast(tr_format!("已打开 {what}", "Opened {what}"), cx)
                     }
                     Err(e) => {
-                        v.toast(format!("打开失败 · {e}"), cx);
+                        v.toast(tr_format!("打开失败 · {e}", "Cannot open · {e}"), cx);
                         if v.filter.selection == t.path && v.panel == Panel::None {
                             v.panel = Panel::Actions;
                             v.action_popup(None)
@@ -401,13 +402,13 @@ impl Grove {
                         cx,
                     );
                     self.close(w, cx);
-                    self.toast("已复制分支或提交", cx)
+                    self.toast(tr("已复制分支或提交"), cx)
                 }
             }
             "label" => {
                 if let Some(i) = self.selected {
                     let dir = self.trees[i].git.clone();
-                    self.label_text = "读取中…".into();
+                    self.label_text = tr("读取中…").into();
                     self.show(Panel::Label, w, cx);
                     let work = cx.background_executor().spawn(async move {
                         match Tag::read_file(&dir) {
@@ -420,12 +421,14 @@ impl Grove {
                                     });
                                 if let Some((end, _)) = value.char_indices().nth(16384) {
                                     value.truncate(end);
-                                    value.push_str("\n… 文件过长，仅显示前 16,384 个字符");
+                                    value.push_str(tr("\n… 文件过长，仅显示前 16,384 个字符"));
                                 }
                                 value
                             }
-                            Err(std::io::ErrorKind::NotFound) => "当前工作树没有标签。".to_owned(),
-                            Err(_) => "无法读取标签，请检查权限、文件类型与大小。".to_owned(),
+                            Err(std::io::ErrorKind::NotFound) => {
+                                tr("当前工作树没有标签。").to_owned()
+                            }
+                            Err(_) => tr("无法读取标签，请检查权限、文件类型与大小。").to_owned(),
                         }
                     });
                     cx.spawn(async move |this, cx| {
@@ -733,7 +736,7 @@ impl Grove {
                     if self.selected == Some(i) {
                         self.launch(None, w, cx)
                     } else {
-                        self.toast("目标已不在筛选范围内，请重新选择", cx)
+                        self.toast(tr("目标已不在筛选范围内，请重新选择"), cx)
                     }
                 }
             }
@@ -748,7 +751,7 @@ impl Grove {
                 let content = grove::resume::context(&self.members(), &self.prefs, &self.task_docs);
                 if !content.is_empty() {
                     copy(content, cx);
-                    self.toast("已复制任务上下文", cx);
+                    self.toast(tr("已复制任务上下文"), cx);
                 }
             }
             "task-link" => {
@@ -775,15 +778,15 @@ impl Grove {
                     let msg = if op == "reveal" {
                         match launcher::validate(t, &self.prefs).and_then(|v| launcher::reveal(&v))
                         {
-                            Ok(_) => format!("已{}", launcher::REVEAL),
+                            Ok(_) => tr_format!("已{}", "{}", tr(launcher::REVEAL)),
                             Err(e) => e.to_string(),
                         }
                     } else if op == "repair" {
                         copy(t.patch_prompt(), cx);
-                        "已复制补标指令".into()
+                        tr("已复制补标指令").into()
                     } else {
                         copy(display(&t.path), cx);
-                        "已复制路径".into()
+                        tr("已复制路径").into()
                     };
                     self.close(w, cx);
                     self.toast(msg, cx)
@@ -791,11 +794,11 @@ impl Grove {
             }
             "copy-version" => {
                 copy(env!("CARGO_PKG_VERSION").into(), cx);
-                self.toast("已复制版本号", cx)
+                self.toast(tr("已复制版本号"), cx)
             }
             "copy-ai" => {
-                copy(AI_RULE.into(), cx);
-                self.toast("已复制 AI 提示词", cx)
+                copy(tr(AI_RULE).into(), cx);
+                self.toast(tr("已复制 AI 提示词"), cx)
             }
             _ => self.preference(cmd, w, cx),
         }

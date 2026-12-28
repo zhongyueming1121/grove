@@ -6,7 +6,11 @@
 
 English · [简体中文](README.zh-CN.md) · [Worktree labels](docs/labels.md) · [Development](CONTRIBUTING.md)
 
-Grove is a native desktop app for people who switch between Git worktrees. Start with a task, see which repositories changed, and reopen the right checkout in its editor. Grove is built with Rust, GPUI, GPUI Kit and SQLite. The desktop interface currently uses Simplified Chinese.
+Grove is a native desktop app for people who switch between Git worktrees. Start with a task, see which repositories changed, and reopen the right checkout in its editor. Grove is built with Rust, GPUI, GPUI Kit and SQLite. The interface supports English and Simplified Chinese. To switch from the default Chinese interface, open the gear icon, choose **通用 (General) → 界面语言 / Language → English**, then click **Save**. Cancel restores the previous language.
+
+## Download
+
+[Download Grove](https://github.com/zhongyueming1121/grove/releases/latest) · Choose **macOS arm64** for Apple silicon, **macOS x64** for an Intel Mac, or **Windows x64** for a 64-bit Intel or AMD PC.
 
 ## A task across three repositories
 
@@ -23,7 +27,7 @@ Use a current stable Rust toolchain and Git. The first build downloads the depen
 
 | Target | Additional tools |
 | --- | --- |
-| macOS on Apple silicon | Xcode Command Line Tools, Python 3 |
+| macOS on Apple silicon or Intel | Xcode Command Line Tools, Python 3 |
 | Windows x64 | Rust MSVC x64, Visual Studio 2022 C++ Build Tools, Windows SDK with `rc.exe` and `fxc.exe`, CMake, PowerShell 7 |
 
 ```sh

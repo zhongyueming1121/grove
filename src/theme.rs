@@ -1,4 +1,5 @@
 use crate::config::{Map, Settings};
+use crate::i18n::tr;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Read, path::Path};
@@ -69,20 +70,20 @@ pub fn hex(v: &str) -> Option<u32> {
         .and_then(|v| u32::from_str_radix(v, 16).ok())
 }
 pub fn read(p: &Path) -> Result<Theme> {
-    ensure!(p.symlink_metadata()?.is_file(), "需要普通文件");
+    ensure!(p.symlink_metadata()?.is_file(), tr("需要普通文件"));
     let mut buf = Vec::new();
     fs::File::open(p)?.take(65537).read_to_end(&mut buf)?;
-    ensure!(buf.len() <= 65536, "超过 64 KB");
+    ensure!(buf.len() <= 65536, tr("超过 64 KB"));
     let v: Theme = serde_json::from_slice(buf.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&buf))?;
     ensure!(
         v.version == 1 && matches!(v.mode.as_str(), "dark" | "light") && !v.name.trim().is_empty(),
-        "主题版本或名称无效"
+        tr("主题版本或名称无效")
     );
     ensure!(
         v.colors
             .iter()
             .all(|(k, v)| KEYS.contains(&k.as_str()) && hex(v).is_some()),
-        "颜色字段无效"
+        tr("颜色字段无效")
     );
     Ok(v)
 }

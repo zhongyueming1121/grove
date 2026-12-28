@@ -45,7 +45,7 @@ impl Grove {
             "copy-check" => {
                 if !self.delivery.rows.is_empty() {
                     let source = match self.delivery.mode {
-                        Some(Mode::Local) => "本地引用",
+                        Some(Mode::Local) => tr("本地引用"),
                         _ => "origin",
                     };
                     copy(
@@ -59,7 +59,7 @@ impl Grove {
                         ),
                         cx,
                     );
-                    self.toast("已复制交付清单", cx);
+                    self.toast(tr("已复制交付清单"), cx);
                 }
                 return;
             }
@@ -125,20 +125,20 @@ impl Grove {
             .get(&self.active_task)
             .is_some_and(|task| task.pending_acceptance);
         let s = match d.mode {
-            Some(Mode::Remote) => "远端核对",
-            Some(Mode::Local) => "本地跟踪引用",
-            None => "请重新检查",
+            Some(Mode::Remote) => tr("远端核对"),
+            Some(Mode::Local) => tr("本地跟踪引用"),
+            None => tr("请重新检查"),
         };
         let mut body=col().id("checks").track_scroll(&self.info_scroll).overflow_y_scroll().min_h_0().flex_1()
           .px(self.unit(11.)).gap(self.unit(6.))
-          .child(self.checkbox("pending-acceptance", "待验收", pending, cx))
-          .child(self.sub("合入目标 · 整个任务"))
+          .child(self.checkbox("pending-acceptance", tr("待验收"), pending, cx))
+          .child(self.sub(tr("合入目标 · 整个任务")))
           .child(div().flex_none().child(Input::new(&self.task_inputs[3]).id("target-branch").small().cleanable(true)))
-          .child(self.hint("留空按各项目迭代/dev、origin 默认分支、main 依次选择。核对只读远端引用，不拉取代码。"))
-          .child(row().flex_none().gap(self.unit(4.)).child(self.btn("check-local","本地",false,cx))
-             .child(self.btn("check-origin","核对远端",false,cx)))
+          .child(self.hint(tr("留空按各项目迭代/dev、origin 默认分支、main 依次选择。核对只读远端引用，不拉取代码。")))
+          .child(row().flex_none().gap(self.unit(4.)).child(self.btn("check-local",tr("本地"),false,cx))
+             .child(self.btn("check-origin",tr("核对远端"),false,cx)))
           .child(self.line())
-          .child(self.sub(if d.running{format!("{s} · 检查中…")}else{format!("{s}  {}",stamp(d.rows.last().map(|c|c.checked),"%m-%d %H:%M"))}));
+          .child(self.sub(if d.running{tr_format!("{s} · 检查中…", "{s} · Checking…")}else{format!("{s}  {}",stamp(d.rows.last().map(|c|c.checked),"%m-%d %H:%M"))}));
         for c in &d.rows {
             body = body
                 .child(
@@ -154,7 +154,7 @@ impl Grove {
         }
         side.child(body).child(self.line()).child(
             div().p(self.unit(9.)).flex_none().child(
-                self.btn("copy-check", "复制交付清单", true, cx)
+                self.btn("copy-check", tr("复制交付清单"), true, cx)
                     .w_full()
                     .justify_center(),
             ),

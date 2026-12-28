@@ -1,6 +1,7 @@
 //! Start a fresh console with an explicit working directory. Do not send keystrokes
 //! to an existing terminal, or interpret a task title or directory as a command.
 use super::*;
+use crate::{i18n::tr, tr_format};
 use std::os::windows::process::CommandExt;
 
 pub fn ghostty_installed() -> bool {
@@ -37,7 +38,7 @@ pub fn existing(_: &[PathBuf]) -> Result<Vec<(PathBuf, String)>> {
 }
 
 pub fn focus(_: &Path, _: &str) -> Result<()> {
-    anyhow::bail!("Windows 终端请在工作树目录重新打开")
+    anyhow::bail!(tr("Windows 终端请在工作树目录重新打开"))
 }
 
 fn console(root: &Path, session: Option<Session<'_>>) -> Result<Command> {
@@ -48,11 +49,11 @@ fn console(root: &Path, session: Option<Session<'_>>) -> Result<Command> {
         c.env("PATH", command_path(exe)?).args(args);
         c
     } else {
-        let system = env::var_os("SystemRoot").context("缺少 Windows 系统目录")?;
+        let system = env::var_os("SystemRoot").context(tr("缺少 Windows 系统目录"))?;
         let shell = PathBuf::from(system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
         ensure!(
             shell.is_absolute() && shell.is_file(),
-            "未找到 Windows PowerShell"
+            tr("未找到 Windows PowerShell")
         );
         let mut c = Command::new(shell);
         c.args(["-NoLogo", "-NoProfile", "-NoExit"]);
@@ -70,10 +71,16 @@ pub(super) fn start(
 ) -> Result<()> {
     let mut child = console(root, session)?
         .spawn()
-        .context("无法打开终端，请检查安装和工作目录")?;
+        .context(tr("无法打开终端，请检查安装和工作目录"))?;
     std::thread::sleep(std::time::Duration::from_millis(65));
     if let Some(status) = child.try_wait()? {
-        ensure!(status.success(), "终端启动失败，退出状态 {status}");
+        ensure!(
+            status.success(),
+            tr_format!(
+                "终端启动失败，退出状态 {status}",
+                "Terminal failed to start with exit status {status}"
+            )
+        );
     }
     Ok(())
 }

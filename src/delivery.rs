@@ -1,5 +1,6 @@
 //! Read-only delivery checks. Never fetch, push, or move a reference.
 use crate::{config::Settings, launcher, model::Tree};
+use crate::{i18n::tr, tr_format};
 use anyhow::{Context, Result, ensure};
 use git2::{Oid, Repository};
 use std::{
@@ -60,7 +61,7 @@ fn output(cmd: &mut Command) -> Result<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .context("找不到命令行工具")?;
+        .context(tr("找不到命令行工具"))?;
     let pipe = child.stdout.take().unwrap();
     let read = std::thread::spawn(move || {
         let mut data = Vec::new();
@@ -69,18 +70,18 @@ fn output(cmd: &mut Command) -> Result<String> {
     let now = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
-            ensure!(status.success(), "请求失败，请检查网络与登录");
+            ensure!(status.success(), tr("请求失败，请检查网络与登录"));
             break;
         }
         if now.elapsed() > Duration::from_secs(12) {
             let _ = child.kill();
             let _ = child.wait();
-            anyhow::bail!("请求超时");
+            anyhow::bail!(tr("请求超时"));
         }
         std::thread::sleep(Duration::from_millis(40));
     }
-    let data = read.join().map_err(|_| anyhow::anyhow!("读取失败"))??;
-    ensure!(data.len() <= 4_194_304, "返回内容过大");
+    let data = read.join().map_err(|_| anyhow::anyhow!(tr("读取失败")))??;
+    ensure!(data.len() <= 4_194_304, tr("返回内容过大"));
     Ok(String::from_utf8(data)?)
 }
 
@@ -100,7 +101,7 @@ fn heads(
     live: bool,
 ) -> Result<(Option<Oid>, Option<Oid>)> {
     let branch = tree.branch.as_str();
-    ensure!(git2::Branch::name_is_valid(target)?, "目标分支无效");
+    ensure!(git2::Branch::name_is_valid(target)?, tr("目标分支无效"));
     if !live {
         let get = |name: &str| {
             repo.refname_to_id(&format!("refs/remotes/origin/{name}"))
@@ -108,11 +109,11 @@ fn heads(
         };
         return Ok((get(branch), get(target)));
     }
-    let origin = repo.find_remote("origin").context("未配置 origin")?;
+    let origin = repo.find_remote("origin").context(tr("未配置 origin"))?;
     let raw = origin.url().unwrap_or_default();
     ensure!(
         Path::new(raw).is_absolute() || crate::discovery::remote_key(raw).is_some(),
-        "不支持该 origin 地址"
+        tr("不支持该 origin 地址")
     );
     let dst = format!("refs/heads/{target}");
     let src = if branch.is_empty() {
@@ -151,13 +152,19 @@ fn heads(
 /// HEAD when the exact commit is reachable from the live destination.
 pub(crate) fn verify_cleanup(tree: &Tree, target: &str) -> Result<()> {
     let repo = Repository::open(&tree.path)?;
-    let head = Oid::from_str(&tree.sha).context("当前工作树没有提交")?;
+    let head = Oid::from_str(&tree.sha).context(tr("当前工作树没有提交"))?;
     let (_, tip) = heads(&repo, tree, target, true)?;
-    let tip = tip.with_context(|| format!("远端没有 {target}"))?;
+    let tip = tip.with_context(|| tr_format!("远端没有 {target}", "No {target} on remote"))?;
     match contains(&repo, tip, head) {
         Some(true) => Ok(()),
-        Some(false) => anyhow::bail!("尚未合入 origin/{target}"),
-        None => anyhow::bail!("缺少提交历史，无法核实 origin/{target}"),
+        Some(false) => anyhow::bail!(tr_format!(
+            "尚未合入 origin/{target}",
+            "Not merged into origin/{target}"
+        )),
+        None => anyhow::bail!(tr_format!(
+            "缺少提交历史，无法核实 origin/{target}",
+            "History missing. Cannot verify origin/{target}"
+        )),
     }
 }
 
@@ -193,60 +200,63 @@ pub fn check(tree: &Tree, s: &Settings, manual: &str, mode: Mode) -> Check {
     let result = (|| -> Result<()> {
         launcher::validate(tree, s)?;
         let repo = Repository::open(&tree.path)?;
-        let head = Oid::from_str(&tree.sha).context("当前分支没有提交")?;
-        ensure!(repo.head()?.target() == Some(head), "提交已变化，请刷新");
+        let head = Oid::from_str(&tree.sha).context(tr("当前分支没有提交"))?;
+        ensure!(
+            repo.head()?.target() == Some(head),
+            tr("提交已变化，请刷新")
+        );
         c.work = if repo.index()?.has_conflicts() {
-            "本地冲突".into()
+            tr("本地冲突").into()
         } else {
             match crate::changes::read(tree).pending {
-                Some(0) => "工作区干净".into(),
-                Some(n) => format!("未提交 {n}"),
-                None => "工作区未知".into(),
+                Some(0) => tr("工作区干净").into(),
+                Some(n) => tr_format!("未提交 {n}", "Uncommitted {n}"),
+                None => tr("工作区未知").into(),
             }
         };
         let live = mode != Mode::Local;
-        ensure!(!tree.branch.is_empty(), "分离 HEAD · 无来源分支");
+        ensure!(!tree.branch.is_empty(), tr("分离 HEAD · 无来源分支"));
         let (source, dest) = heads(&repo, tree, &c.target, live)?;
         c.push = match source {
-            None if live => "远端无该分支",
-            None => "推送未知",
+            None if live => tr("远端无该分支"),
+            None => tr("推送未知"),
             Some(v) if v == head => {
                 if live {
-                    "已推送"
+                    tr("已推送")
                 } else {
-                    "跟踪引用一致"
+                    tr("跟踪引用一致")
                 }
             }
-            Some(v) if contains(&repo, head, v) == Some(true) => "待推送",
-            Some(v) if contains(&repo, v, head) == Some(true) => "远端领先",
+            Some(v) if contains(&repo, head, v) == Some(true) => tr("待推送"),
+            Some(v) if contains(&repo, v, head) == Some(true) => tr("远端领先"),
             Some(v)
                 if contains(&repo, v, head) == Some(false)
                     && contains(&repo, head, v) == Some(false) =>
             {
-                "分支分叉"
+                tr("分支分叉")
             }
-            _ => "推送未知",
+            _ => tr("推送未知"),
         }
         .into();
         c.merge = match dest.and_then(|oid| contains(&repo, oid, head)) {
-            _ if tree.branch == c.target => "当前为目标分支",
+            _ if tree.branch == c.target => tr("当前为目标分支"),
             Some(true) => {
                 c.verified_merge = live;
                 if live {
-                    "已合入"
+                    tr("已合入")
                 } else {
-                    "本地目标含此提交"
+                    tr("本地目标含此提交")
                 }
             }
-            Some(false) => "目标不含此提交",
-            None if dest.is_none() && live => "远端无目标分支",
-            None => "合入未知",
+            Some(false) => tr("目标不含此提交"),
+            None if dest.is_none() && live => tr("远端无目标分支"),
+            None => tr("合入未知"),
         }
         .into();
         ensure!(
             repo.head()?.target() == Some(head)
                 && crate::scan::inspect(&tree.path)?.reference() == tree.reference(),
-            "检查期间分支发生变化，请刷新"
+            tr("检查期间分支发生变化，请刷新")
         );
         Ok(())
     })();

@@ -3,6 +3,7 @@ use crate::{
     config, launcher,
     sessions::{Link, Preferences, Tool, deep_link},
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Context, Result, ensure};
 use std::{
     env,
@@ -20,7 +21,7 @@ pub use platform::*;
 
 pub fn args(link: &Link, desktop: bool) -> Result<Vec<String>> {
     let tool = link.tool();
-    ensure!(tool.key(link.uuid())? == link.id, "会话 ID 无效");
+    ensure!(tool.key(link.uuid())? == link.id, tr("会话 ID 无效"));
     let id = link.uuid().to_owned();
     Ok(match tool {
         Tool::Codex if desktop => vec![deep_link(&id)?],
@@ -31,7 +32,7 @@ pub fn args(link: &Link, desktop: bool) -> Result<Vec<String>> {
     })
 }
 fn command_path(exe: &Path) -> Result<std::ffi::OsString> {
-    let dir = exe.parent().context("程序路径无效")?;
+    let dir = exe.parent().context(tr("程序路径无效"))?;
     let path = env::var_os("PATH").unwrap_or_default();
     Ok(env::join_paths(std::iter::once(dir.to_owned()).chain(
         env::split_paths(&path).filter(|p| p.is_absolute()),
@@ -44,8 +45,13 @@ pub fn open(link: &Link, root: Option<&Path>, title: &str, prefs: &Preferences) 
     if desktop && tool == Tool::Codex {
         return launcher::open_folder(Path::new(&argv[0]));
     }
-    let exe =
-        executable(tool).with_context(|| format!("找不到 {} 命令，请检查安装", tool.command()))?;
+    let exe = executable(tool).with_context(|| {
+        tr_format!(
+            "找不到 {} 命令，请检查安装",
+            "{} not found. Check the installation.",
+            tool.command()
+        )
+    })?;
     if desktop {
         let mut cmd = Command::new(&exe);
         #[cfg(windows)]
@@ -63,11 +69,11 @@ pub fn open(link: &Link, root: Option<&Path>, title: &str, prefs: &Preferences) 
         }
         ensure!(
             cmd.status()?.success(),
-            "无法恢复 Claude Desktop 会话，请检查登录或改用终端"
+            tr("无法恢复 Claude Desktop 会话，请检查登录或改用终端")
         );
         return Ok(());
     }
-    let root = root.context("工作树未找到，请重新扫描或指定项目")?;
+    let root = root.context(tr("工作树未找到，请重新扫描或指定项目"))?;
     launch(root, title, prefs, Some((&link.id, &exe, &argv)))
 }
 
@@ -80,7 +86,7 @@ fn launch(
 ) -> Result<()> {
     ensure!(
         root.is_absolute() && root.is_dir() && dunce::canonicalize(root)? == root,
-        "工作树已变化，请重新扫描"
+        tr("工作树已变化，请重新扫描")
     );
     platform::start(root, title, prefs, session)
 }

@@ -3,6 +3,7 @@ use crate::{
     model::{Tree, display},
     scan::inspect,
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -43,13 +44,13 @@ impl CommandSpec {
     pub fn expanded(&self, target: &Path) -> Result<Vec<String>> {
         ensure!(
             self.program.is_absolute() && self.program.is_file(),
-            "启动程序不存在，请重新选择"
+            tr("启动程序不存在，请重新选择")
         );
         #[cfg(windows)]
-        ensure!(valid_app(&self.program), "请指定 .exe 可执行文件");
+        ensure!(valid_app(&self.program), tr("请指定 .exe 可执行文件"));
         ensure!(
             self.args.iter().any(|a| a.contains("{path}")),
-            "参数中须包含 {{path}}"
+            tr_format!("参数中须包含 {{path}}", "Arguments must include {{path}}")
         );
         Ok(self
             .args
@@ -87,16 +88,16 @@ pub fn validate(t: &Tree, s: &Settings) -> Result<PathBuf> {
     crate::scan::check_link(t, s)?;
     ensure!(
         dunce::canonicalize(&t.path)? == t.path,
-        "工作树已移走或不在扫描范围内"
+        tr("工作树已移走或不在扫描范围内")
     );
-    let actual = inspect(&t.path).context("工作树失效，请重新扫描")?;
+    let actual = inspect(&t.path).context(tr("工作树失效，请重新扫描"))?;
     ensure!(
         actual.git == t.git
             && actual.common == t.common
             && actual.repository() == t.repository()
             && actual.identity == t.identity
             && actual.reference() == t.reference(),
-        "工作树或代码版本已变化，请重新扫描"
+        tr("工作树或代码版本已变化，请重新扫描")
     );
     Ok(t.path.clone())
 }
@@ -115,10 +116,11 @@ fn open_os(args: &[&str], target: &Path) -> Result<()> {
         .arg(target)
         .output()?;
     if !output.status.success() {
-        anyhow::bail!(
+        anyhow::bail!(tr_format!(
             "无法打开，请改选应用。{}",
+            "Cannot open. Choose another app. {}",
             String::from_utf8_lossy(&output.stderr).trim()
-        )
+        ))
     }
     Ok(())
 }
@@ -130,13 +132,13 @@ pub fn launch(t: &Tree, s: &Settings, app: &str) -> Result<PathBuf> {
         let args = cmd.expanded(&target)?;
         spawn(&cmd.program, &args)?;
     } else {
-        ensure!(!app.trim().is_empty(), "请先选择应用");
+        ensure!(!app.trim().is_empty(), tr("请先选择应用"));
         #[cfg(windows)]
         windows::launch_app(app, &target)?;
         #[cfg(not(windows))]
         {
             if Path::new(app).is_absolute() {
-                ensure!(valid_app(Path::new(app)), "未找到应用，请改选")
+                ensure!(valid_app(Path::new(app)), tr("未找到应用，请改选"))
             }
             open_os(&["-a", app], &target)?
         }
@@ -154,7 +156,7 @@ pub(crate) fn background_cli(program: &str) -> Result<Command> {
             .filter(|p| p.is_absolute())
             .map(|p| p.join(&name))
             .find(|p| p.is_file())
-            .with_context(|| format!("未在 PATH 中找到 {name}"))?;
+            .with_context(|| tr_format!("未在 PATH 中找到 {name}", "{name} not found in PATH"))?;
         let mut command = Command::new(exe);
         command.creation_flags(0x08000000);
         Ok(command)
@@ -179,7 +181,13 @@ fn spawn(program: &Path, args: &[String]) -> Result<()> {
         .spawn()?;
     std::thread::sleep(std::time::Duration::from_millis(65));
     if let Some(status) = child.try_wait()? {
-        ensure!(status.success(), "程序拒绝打开，退出状态 {status}")
+        ensure!(
+            status.success(),
+            tr_format!(
+                "程序拒绝打开，退出状态 {status}",
+                "App refused to open. Exit status {status}"
+            )
+        )
     } else {
         std::thread::spawn(move || {
             let _ = child.wait();

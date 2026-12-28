@@ -2,43 +2,46 @@ use super::view::*;
 use super::*;
 
 impl Grove {
-    pub(super) fn task_fields(w: &mut Window, cx: &mut Cx) -> Vec<Field> {
+    pub(super) fn task_hints() -> [&'static str; 4] {
         [
-            "接下来要做什么？",
-            "补充说明",
-            "等待谁或什么条件？",
-            "自动选择目标分支",
+            tr("接下来要做什么？"),
+            tr("补充说明"),
+            tr("等待谁或什么条件？"),
+            tr("自动选择目标分支"),
         ]
-        .into_iter()
-        .enumerate()
-        .map(|(i, hint)| {
-            let input = cx.new(|cx| InputState::new(w, cx).placeholder(hint));
-            cx.subscribe(&input, move |v, field, e, cx| {
-                if !matches!(e, InputEvent::Change) || v.active_task.is_empty() {
-                    return;
-                }
-                let value = field.read(cx).value().to_string();
-                let m = v.prefs.task_info.entry(v.active_task.clone()).or_default();
-                let target = match i {
-                    0 => &mut m.next,
-                    1 => &mut m.note,
-                    3 => &mut m.target,
-                    _ => &mut m.waiting,
-                };
-                if *target != value {
-                    *target = value;
-                    m.edited = Local::now().timestamp();
-                    if i == 3 {
-                        v.delivery.reset();
+    }
+    pub(super) fn task_fields(w: &mut Window, cx: &mut Cx) -> Vec<Field> {
+        Self::task_hints()
+            .into_iter()
+            .enumerate()
+            .map(|(i, hint)| {
+                let input = cx.new(|cx| InputState::new(w, cx).placeholder(hint));
+                cx.subscribe(&input, move |v, field, e, cx| {
+                    if !matches!(e, InputEvent::Change) || v.active_task.is_empty() {
+                        return;
                     }
-                    v.save();
-                    cx.notify();
-                }
+                    let value = field.read(cx).value().to_string();
+                    let m = v.prefs.task_info.entry(v.active_task.clone()).or_default();
+                    let target = match i {
+                        0 => &mut m.next,
+                        1 => &mut m.note,
+                        3 => &mut m.target,
+                        _ => &mut m.waiting,
+                    };
+                    if *target != value {
+                        *target = value;
+                        m.edited = Local::now().timestamp();
+                        if i == 3 {
+                            v.delivery.reset();
+                        }
+                        v.save();
+                        cx.notify();
+                    }
+                })
+                .detach();
+                input
             })
-            .detach();
-            input
-        })
-        .collect()
+            .collect()
     }
     pub(super) fn members(&self) -> Vec<&Tree> {
         let mut rows: Vec<_> = self
@@ -198,7 +201,7 @@ impl Grove {
         let options = PHASES
             .iter()
             .enumerate()
-            .map(|(i, v)| (format!("phase:{i}"), v.to_string()))
+            .map(|(i, v)| (format!("phase:{i}"), tr(v).to_owned()))
             .collect();
         let versions = rows
             .iter()
@@ -214,19 +217,23 @@ impl Grove {
             .flex_none()
             .px(self.unit(12.))
             .gap(self.unit(6.))
-            .child(text("任务详情").font_weight(FontWeight::SEMIBOLD))
+            .child(text(tr("任务详情")).font_weight(FontWeight::SEMIBOLD))
             .child(flex())
             .child(
                 self.btn(
                     "detail-favorite",
-                    if favorite { "取消收藏" } else { "收藏" },
+                    if favorite {
+                        tr("取消收藏")
+                    } else {
+                        tr("收藏")
+                    },
                     false,
                     cx,
                 )
                 .text_color(rgb(p[6]))
                 .flex_none(),
             )
-            .child(self.btn("task-cleanup", "清理…", false, cx).flex_none());
+            .child(self.btn("task-cleanup", tr("清理…"), false, cx).flex_none());
         let mut side = side.child(heading).child(self.line());
         let tabs = row()
             .flex_none()
@@ -235,7 +242,7 @@ impl Grove {
             .child(
                 self.btn(
                     "task-overview",
-                    "概览",
+                    tr("概览"),
                     !self.delivery.show && !self.maintenance.show,
                     cx,
                 )
@@ -243,12 +250,12 @@ impl Grove {
                 .justify_center(),
             )
             .child(
-                self.btn("task-delivery", "交付检查", self.delivery.show, cx)
+                self.btn("task-delivery", tr("交付检查"), self.delivery.show, cx)
                     .flex_1()
                     .justify_center(),
             )
             .child(
-                self.btn("maintenance", "维护", self.maintenance.show, cx)
+                self.btn("maintenance", tr("维护"), self.maintenance.show, cx)
                     .flex_1()
                     .justify_center(),
             );
@@ -282,7 +289,7 @@ impl Grove {
                         self.iteration_link(
                             "edit-task-iteration",
                             if versions.is_empty() {
-                                "未指定迭代"
+                                tr("未指定迭代")
                             } else {
                                 &versions
                             },
@@ -302,14 +309,15 @@ impl Grove {
         let checking = rows.iter().any(|t| t.checking || t.unverified);
         let status = if checking {
             if self.scan.is_some() {
-                "正在检查改动…"
+                tr("正在检查改动…")
             } else {
-                "待重新扫描"
+                tr("待重新扫描")
             }
             .to_owned()
         } else {
-            format!(
+            tr_format!(
                 "改动 {changes} · 未提交 {}",
+                "Changed {changes} · Uncommitted {}",
                 rows.iter().filter(|t| t.changes.has_pending()).count()
             )
         };
@@ -321,7 +329,10 @@ impl Grove {
             .child(
                 row()
                     .flex_none()
-                    .child(text(format!("{} 个项目", rows.len())).font_weight(FontWeight::MEDIUM))
+                    .child(
+                        text(tr_format!("{} 个项目", "{} projects", rows.len()))
+                            .font_weight(FontWeight::MEDIUM),
+                    )
                     .child(flex())
                     .child(
                         self.muted(status.clone())
@@ -331,19 +342,20 @@ impl Grove {
                     ),
             )
             .child(
-                self.muted(format!(
+                self.muted(tr_format!(
                     "{}最近提交 {}",
+                    "{}Last commit {}",
                     if checking {
                         String::new()
                     } else {
-                        format!("已提交 {commits} · ")
+                        tr_format!("已提交 {commits} · ", "Committed {commits} · ")
                     },
                     stamp(rows.iter().filter_map(|t| t.changed).max(), "%m-%d %H:%M")
                 ))
                 .flex_none(),
             );
         body = self.session_summary(body, cx);
-        for (i, label) in [(2, "等待原因"), (0, "下一步"), (1, "备注")] {
+        for (i, label) in [(2, tr("等待原因")), (0, tr("下一步")), (1, tr("备注"))] {
             if i == 2 && !info.is_waiting() {
                 continue;
             }
@@ -355,21 +367,22 @@ impl Grove {
         }
         if info.edited > 0 {
             body = body.child(
-                self.muted(format!(
+                self.muted(tr_format!(
                     "上次修改  {}",
+                    "Last edited  {}",
                     stamp(Some(info.edited), "%m-%d %H:%M")
                 ))
                 .flex_none(),
             );
         }
         if !self.task_docs.is_empty() {
-            body = body.child(self.sub("任务资料"));
+            body = body.child(self.sub(tr("任务资料")));
             for (i, path) in self.task_docs.iter().enumerate() {
                 body = body.child(
                     self.btn(
                         format!("task-doc:{i}"),
                         if name(path) == "task.md" {
-                            "任务记录".to_string()
+                            tr("任务记录").to_string()
                         } else {
                             name(path)
                         },
@@ -393,7 +406,7 @@ impl Grove {
                 .flex_none(),
             );
         }
-        body = body.child(self.sub("最近提交"));
+        body = body.child(self.sub(tr("最近提交")));
         let mut recent = rows.clone();
         recent.sort_by_key(|t| std::cmp::Reverse(t.changed));
         for t in recent.into_iter().filter(|t| t.changed.is_some()).take(5) {
@@ -414,7 +427,7 @@ impl Grove {
                     row()
                         .gap(self.unit(3.))
                         .child(
-                            self.btn("copy-context", "复制上下文", false, cx)
+                            self.btn("copy-context", tr("复制上下文"), false, cx)
                                 .flex_1()
                                 .justify_center(),
                         )
@@ -422,9 +435,9 @@ impl Grove {
                             self.btn(
                                 "open-changed",
                                 if checking {
-                                    "改动检查中".to_owned()
+                                    tr("改动检查中").to_owned()
                                 } else {
-                                    format!("打开改动项 {changes}")
+                                    tr_format!("打开改动项 {changes}", "Open changed ({changes})")
                                 },
                                 false,
                                 cx,
@@ -438,7 +451,7 @@ impl Grove {
     }
     pub(super) fn resume_task(&mut self, changed_only: bool, cx: &mut Cx) {
         if self.maintenance.show || self.delivery.show {
-            self.toast("返回任务概览后继续开发", cx);
+            self.toast(tr("返回任务概览后继续开发"), cx);
             return;
         }
         if self.queue_open {
@@ -447,7 +460,7 @@ impl Grove {
         if (changed_only || self.prefs.resume.changed)
             && self.members().iter().any(|t| t.unverified || t.checking)
         {
-            self.toast("改动检查中，请稍后再试", cx);
+            self.toast(tr("改动检查中，请稍后再试"), cx);
             return;
         }
         let s = self.prefs.clone();
@@ -470,9 +483,9 @@ impl Grove {
         if targets.is_empty() && !extra {
             self.toast(
                 if changed_only {
-                    "未检测到有改动的项目"
+                    tr("未检测到有改动的项目")
                 } else {
-                    "请先在任务设置中选择恢复内容"
+                    tr("请先在任务设置中选择恢复内容")
                 },
                 cx,
             );
@@ -524,13 +537,18 @@ impl Grove {
                     v.rebuild(false);
                 }
                 let message = if let Some(first) = errors.first() {
-                    format!(
+                    tr_format!(
                         "已打开 {} 个项目 · {} 项失败 · {first}",
+                        "Opened {} projects · {} failed · {first}",
                         opened.len(),
                         errors.len()
                     )
                 } else {
-                    format!("已恢复任务 · 打开 {} 个项目", opened.len())
+                    tr_format!(
+                        "已恢复任务 · 打开 {} 个项目",
+                        "Task resumed · Opened {} projects",
+                        opened.len()
+                    )
                 };
                 v.errors.extend(errors);
                 v.toast(message, cx);

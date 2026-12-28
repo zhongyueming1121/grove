@@ -59,16 +59,16 @@ impl Grove {
                 .child(self.muted(b))
         };
         let branch = if t.branch.is_empty() {
-            "分离 HEAD"
+            tr("分离 HEAD")
         } else {
             &t.branch
         };
         let created = stamp(t.created, "%Y-%m-%d %H:%M");
         let path = display(&t.path);
         let changes = if (t.unverified || t.checking) && self.scan.is_some() {
-            "检查中…".to_owned()
+            tr("检查中…").to_owned()
         } else if t.unverified {
-            "待重新扫描".to_owned()
+            tr("待重新扫描").to_owned()
         } else {
             t.changes.detail()
         };
@@ -84,20 +84,20 @@ impl Grove {
             .mb(self.unit(5.))
             .text_size(self.unit(11.8))
             .child(self.meta(
-                "仓库",
+                tr("仓库"),
                 t.repo_label(),
                 div().child(t.repo_label().to_owned()),
             ))
             .child(self.meta(
-                "迭代",
+                tr("迭代"),
                 &format!("{it}  ·  {source}"),
                 row().flex_wrap().gap(self.unit(6.))
-                    .child(self.iteration_link("edit-tree-iteration", if it == "—" { "未指定" } else { it }, tone, cx))
+                    .child(self.iteration_link("edit-tree-iteration", if it == "—" { tr("未指定") } else { it }, tone, cx))
                     .when(it != "—",|d|d.child(self.muted(source))),
             ))
             .child(
                 self.meta(
-                    "分支",
+                    tr("分支"),
                     branch,
                     row()
                         .items_start()
@@ -119,46 +119,51 @@ impl Grove {
                 ),
             )
             .child(self.meta(
-                "创建",
+                tr("创建"),
                 &created,
                 pair(
                     &created,
                     if t.created.is_some() {
-                        "文件夹"
+                        tr("文件夹")
                     } else {
-                        "不可用"
+                        tr("不可用")
                     },
                     p[2],
                 ),
             ))
             .child(self.meta(
-                "提交",
+                tr("提交"),
                 t.short(),
                 pair(t.short(), &stamp(t.changed, "%m-%d %H:%M"), p[2]),
             ))
             .child(self.meta(
-                "改动",
+                tr("改动"),
                 &changes,
                 div().child(changes.clone())
                     .id("change-help")
-                    .tooltip(|w, cx| Tooltip::new("未提交包括暂存、未暂存和未跟踪文件。已提交依据本工作树当前检出的本地 Git 记录判断。刷新后更新。").build(w, cx)),
+                    .tooltip(|w, cx| Tooltip::new(tr("未提交包括暂存、未暂存和未跟踪文件。已提交依据本工作树当前检出的本地 Git 记录判断。刷新后更新。")).build(w, cx)),
             ));
         if !t.task.is_empty() {
             let hint = if t.task_hint.is_empty() {
                 t.task_title.clone()
             } else {
-                format!("{}\n另有候选 {}", t.task_title, t.task_hint)
+                tr_format!(
+                    "{}\n另有候选 {}",
+                    "{}\nOther candidates {}",
+                    t.task_title,
+                    t.task_hint
+                )
             };
             meta = meta.child(
                 self.meta(
-                    "任务",
+                    tr("任务"),
                     &t.task,
                     row()
                         .flex_wrap()
                         .gap(self.unit(6.))
                         .child(link("task-id", &t.task))
                         .child(
-                            self.muted(&t.task_source)
+                            self.muted(tr(&t.task_source))
                                 .id("task-source")
                                 .tooltip(move |w, cx| Tooltip::new(hint.clone()).build(w, cx)),
                         ),
@@ -168,19 +173,26 @@ impl Grove {
         if let Some(via) = &t.via {
             let origin = display(via);
             meta = meta.child(self.meta(
-                "来源",
+                tr("来源"),
                 &origin,
                 div().child(if let Some(parent) = &t.container {
-                    format!("嵌套仓库 · {} · 关联自 {origin}", display(parent))
+                    tr_format!(
+                        "嵌套仓库 · {} · 关联自 {origin}",
+                        "Nested repo · {} · Linked from {origin}",
+                        display(parent)
+                    )
                 } else {
-                    format!("目录外 · Git 登记于 {origin}")
+                    tr_format!(
+                        "目录外 · Git 登记于 {origin}",
+                        "External · Registered at {origin}"
+                    )
                 }),
             ));
         }
         meta = meta
             .child(
                 self.meta(
-                    "路径",
+                    tr("路径"),
                     &path,
                     div()
                         .font_family(mono)
@@ -190,7 +202,7 @@ impl Grove {
             )
             .child(
                 self.meta(
-                    "标签",
+                    tr("标签"),
                     t.tag.status(),
                     row()
                         .gap(self.unit(10.))
@@ -203,9 +215,9 @@ impl Grove {
                             t.tag.status(),
                         ))
                         .child(self.muted(if t.main {
-                            "主工作树"
+                            tr("主工作树")
                         } else {
-                            "附加工作树"
+                            tr("附加工作树")
                         })),
                 ),
             );
@@ -213,7 +225,7 @@ impl Grove {
             meta = meta.child(
                 div()
                     .ml(self.unit(53.))
-                    .child(link("repair", "复制补标指令")),
+                    .child(link("repair", tr("复制补标指令"))),
             );
         }
         meta
@@ -233,9 +245,9 @@ impl Grove {
         }
         let Some(i) = self.selected else {
             return side
-                .child(self.muted("未选择工作树").m(self.unit(15.)))
+                .child(self.muted(tr("未选择工作树")).m(self.unit(15.)))
                 .when(self.task_origin.is_some(), |d| {
-                    d.child(self.btn("same-task", "‹ 返回原列表", false, cx))
+                    d.child(self.btn("same-task", tr("‹ 返回原列表"), false, cx))
                 });
         };
         let t = &self.trees[i];
@@ -247,12 +259,12 @@ impl Grove {
                     .px(self.unit(12.))
                     .gap(self.unit(5.))
                     .child(
-                        text("工作树详情")
+                        text(tr("工作树详情"))
                             .text_size(self.unit(12.5))
                             .font_weight(FontWeight::SEMIBOLD),
                     )
                     .child(flex())
-                    .child(self.sym("actions", "ellipsis", "更多操作", cx)),
+                    .child(self.sym("actions", "ellipsis", tr("更多操作"), cx)),
             )
             .child(self.line());
         let mut info = col()
@@ -268,7 +280,7 @@ impl Grove {
                 d.child(
                     div()
                         .text_color(rgb(p[10]))
-                        .child("任务名冲突，请核对同一任务的标签。"),
+                        .child(tr("任务名冲突，请核对同一任务的标签。")),
                 )
             })
             .child(
@@ -300,7 +312,11 @@ impl Grove {
                         })),
                 );
         } else {
-            info = info.child(self.muted(format!("{} · 显示 Git 信息", t.tag.status())))
+            info = info.child(self.muted(tr_format!(
+                "{} · 显示 Git 信息",
+                "{} · Showing Git details",
+                t.tag.status()
+            )))
         }
         let mut content = col()
             .id("inspector")
@@ -320,13 +336,13 @@ impl Grove {
         if !related.is_empty() {
             content = content.child(
                 self.section(
-                    "同一任务",
+                    tr("同一任务"),
                     related.len(),
                     "same-task",
                     if self.task_origin.is_some() {
-                        "‹ 返回原列表"
+                        tr("‹ 返回原列表")
                     } else {
-                        "只看此任务"
+                        tr("只看此任务")
                     },
                     cx,
                 )
@@ -342,10 +358,11 @@ impl Grove {
                         .filter(|v| v.repository() == u.repository()),
                 );
                 let path = u.path.clone();
-                let tip = format!(
+                let tip = tr_format!(
                     "{}\n双击用 {} 打开",
+                    "{}\nDouble-click to open in {}",
                     display(&path),
-                    name(Path::new(s.app(u)))
+                    i18n::app_name(s.app(u))
                 );
                 content = content.child(
                     row()
@@ -372,7 +389,7 @@ impl Grove {
                         .child(text(title).flex_1())
                         .children(self.change_badge(u, false, format!("related-change:{k}")))
                         .tooltip(move |w, cx| Tooltip::new(tip.clone()).build(w, cx))
-                        .child(self.muted(u.language(s)))
+                        .child(self.muted(i18n::project_type(u.language(s))))
                         .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
                             if v.trees.get(k).is_none_or(|t| t.path != path) {
                                 return;
@@ -396,13 +413,13 @@ impl Grove {
                 content = content.child(
                     row()
                         .px(self.unit(13.))
-                        .child(self.muted("未发现其他关联工作树"))
+                        .child(self.muted(tr("未发现其他关联工作树")))
                         .child(flex())
-                        .child(self.btn("quick", "快速打开", false, cx)),
+                        .child(self.btn("quick", tr("快速打开"), false, cx)),
                 );
             }
         }
-        let open = format!("用 {} 打开", name(Path::new(s.app(t))));
+        let open = tr_format!("用 {} 打开", "Open in {}", i18n::app_name(s.app(t)));
         let launch = row()
             .flex_1()
             .min_w_0()
@@ -421,7 +438,7 @@ impl Grove {
             .child(
                 row()
                     .id("once")
-                    .aria_label("仅本次使用其他应用")
+                    .aria_label(tr("仅本次使用其他应用"))
                     .size(self.unit(27.))
                     .flex_none()
                     .cursor_pointer()
@@ -443,8 +460,8 @@ impl Grove {
                     row()
                         .gap(self.unit(5.))
                         .child(launch)
-                        .child(self.sym("reveal", "folder-open", launcher::REVEAL, cx))
-                        .child(self.sym("copy", "copy", "复制路径", cx)),
+                        .child(self.sym("reveal", "folder-open", tr(launcher::REVEAL), cx))
+                        .child(self.sym("copy", "copy", tr("复制路径"), cx)),
                 ),
         )
     }

@@ -39,10 +39,10 @@ impl Grove {
             .pl(self.unit(if compact { 27. } else { 34. }))
             .pr(self.unit(12.))
             .text_color(rgb(p[3]))
-            .child(button(0, "迭代").w(self.unit(if compact { 68. } else { 82. })))
-            .child(button(8, "任务 / 项目").flex_1())
+            .child(button(0, tr("迭代")).w(self.unit(if compact { 68. } else { 82. })))
+            .child(button(8, tr("任务 / 项目")).flex_1())
             .when(width > 445., |d| {
-                d.child(button(time, SORTS[time]).justify_end())
+                d.child(button(time, tr(SORTS[time])).justify_end())
             })
     }
     pub(super) fn task_row(&self, n: usize, t: &TaskRow, pinned: bool, cx: &Cx) -> AnyElement {
@@ -56,7 +56,7 @@ impl Grove {
             p[9 + it.bytes().map(usize::from).sum::<usize>() % 3]
         };
         let count = if t.total == 0 {
-            "未检出".into()
+            tr("未检出").into()
         } else if t.matched < t.total {
             format!("{}/{}", t.matched, t.total)
         } else {
@@ -67,7 +67,7 @@ impl Grove {
             .cfg()
             .task_info
             .get(&t.identity)
-            .map_or(PHASES[0], TaskInfo::status);
+            .map_or(tr(PHASES[0]), TaskInfo::status);
         let fold = if t.total == 0 {
             cmd.clone()
         } else {
@@ -76,7 +76,12 @@ impl Grove {
         let toggle = fold.clone();
         let has_members = t.total > 0;
         let hint = if t.modified > 0 {
-            format!("{} · {count} · 改动 {}", t.title, t.modified)
+            tr_format!(
+                "{} · {count} · 改动 {}",
+                "{} · {count} · Changed {}",
+                t.title,
+                t.modified
+            )
         } else {
             format!("{} · {count}", t.title)
         };
@@ -111,11 +116,11 @@ impl Grove {
                         format!("task-fold:{n}")
                     }))
                     .aria_label(if t.total == 0 {
-                        "任务记录"
+                        tr("任务记录")
                     } else if t.open {
-                        "折叠任务"
+                        tr("折叠任务")
                     } else {
-                        "展开任务"
+                        tr("展开任务")
                     })
                     .h_full()
                     .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
@@ -155,7 +160,7 @@ impl Grove {
             .child(self.muted(count).ml(self.unit(6.)).flex_none())
             .when(t.modified > 0, |d| {
                 d.child(
-                    self.muted(format!("改动 {}", t.modified))
+                    self.muted(tr_format!("改动 {}", "Changed {}", t.modified))
                         .ml(self.unit(8.))
                         .text_color(rgb(p[5]))
                         .flex_none(),
@@ -164,7 +169,7 @@ impl Grove {
             .child(flex())
             .child(
                 self.muted(phase)
-                    .text_color(rgb(if phase == PHASES[0] { p[3] } else { p[6] }))
+                    .text_color(rgb(if phase == tr(PHASES[0]) { p[3] } else { p[6] }))
                     .mr(self.unit(10.))
                     .flex_none(),
             )
@@ -199,8 +204,8 @@ impl Grove {
         let width = self.task_width();
         let compact = width <= 560.;
         let branch = width > 710.;
-        let app = name(Path::new(self.cfg().app(t)));
-        let hint = format!("用 {app} 打开 {}", t.id());
+        let app = i18n::app_name(self.cfg().app(t));
+        let hint = tr_format!("用 {app} 打开 {}", "Open {} in {app}", t.id());
         let role = t.title();
         let role = role
             .split_once('·')
@@ -263,7 +268,7 @@ impl Grove {
         }
         let open = row()
             .id(("launch-member", i))
-            .aria_label(format!("用 {app} 打开"))
+            .aria_label(tr_format!("用 {app} 打开", "Open in {app}"))
             .w(self.unit(if compact { 95. } else { 115. }))
             .h(self.unit(22.))
             .flex_none()

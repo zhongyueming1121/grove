@@ -82,7 +82,11 @@ impl Grove {
                 versions: entries
                     .into_iter()
                     .map(|(key, ids)| {
-                        let title = if key == "—" { "未指定迭代" } else { key };
+                        let title = if key == "—" {
+                            tr("未指定迭代")
+                        } else {
+                            key
+                        };
                         Item {
                             key: key.to_owned(),
                             title: title.to_owned(),
@@ -370,18 +374,18 @@ impl Grove {
                 )
         }
         bar = bar
-            .child(self.sym("side", "panel-left", "切换侧栏", cx))
-            .child(self.sym("back", "chevron-left", "后退", cx))
-            .child(self.sym("forward", "chevron-right", "前进", cx));
+            .child(self.sym("side", "panel-left", tr("切换侧栏"), cx))
+            .child(self.sym("back", "chevron-left", tr("后退"), cx))
+            .child(self.sym("forward", "chevron-right", tr("前进"), cx));
         let mut crumbs = row()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
             .window_control_area(WindowControlArea::Drag);
         if l.width < 935. {
-            crumbs = crumbs.child(self.sym("crumbs", "ellipsis", "导航层级", cx))
+            crumbs = crumbs.child(self.sym("crumbs", "ellipsis", tr("导航层级"), cx))
         } else {
-            crumbs = crumbs.child(self.btn("home", SCOPES[self.filter.scope], false, cx))
+            crumbs = crumbs.child(self.btn("home", tr(SCOPES[self.filter.scope]), false, cx))
         }
         if let Some(t) = self
             .trees
@@ -426,7 +430,7 @@ impl Grove {
                     .child(
                         Input::new(&self.search)
                             .id("search")
-                            .aria_label("搜索工作树")
+                            .aria_label(tr("搜索工作树"))
                             .small()
                             .cleanable(true),
                     ),
@@ -439,14 +443,14 @@ impl Grove {
                     "refresh-cw"
                 },
                 if self.scan.is_some() {
-                    "停止扫描"
+                    tr("停止扫描")
                 } else {
-                    "刷新"
+                    tr("刷新")
                 },
                 cx,
             ))
-            .child(self.sym("info", "panel-right", "工作树详情", cx))
-            .child(self.sym("settings", "settings", "设置", cx))
+            .child(self.sym("info", "panel-right", tr("工作树详情"), cx))
+            .child(self.sym("settings", "settings", tr("设置"), cx))
     }
     fn facet_row(&self, item: &Item, tasks: bool, versions: bool, cx: &Cx) -> AnyElement {
         let (prefix, selected) = if versions {
@@ -491,7 +495,7 @@ impl Grove {
             if i == 0 {
                 side = side.child(self.line());
             }
-            let title = &SCOPES[i];
+            let title = &tr(SCOPES[i]);
             let n = counts[i];
             let active = self.filter.scope == i
                 && self.filter.repo.is_empty()
@@ -536,17 +540,17 @@ impl Grove {
                 row()
                     .gap(self.unit(4.))
                     .child(
-                        self.btn("repos", "仓库", !tasks && !versions, cx)
+                        self.btn("repos", tr("仓库"), !tasks && !versions, cx)
                             .flex_1()
                             .justify_center(),
                     )
                     .child(
-                        self.btn("iteration-tab", "迭代", versions, cx)
+                        self.btn("iteration-tab", tr("迭代"), versions, cx)
                             .flex_1()
                             .justify_center(),
                     )
                     .child(
-                        self.btn("tasks", "任务", tasks && !versions, cx)
+                        self.btn("tasks", tr("任务"), tasks && !versions, cx)
                             .flex_1()
                             .justify_center(),
                     ),
@@ -620,7 +624,7 @@ impl Grove {
         let p = self.pal;
         div()
             .id(SharedString::from(format!("resize-{i}")))
-            .aria_label(format!("调整宽度 {i}"))
+            .aria_label(tr_format!("调整宽度 {i}", "Resize {i}"))
             .w(self.unit(if i >= 6 { 3. } else { 7. }))
             .h_full()
             .flex_none()
@@ -669,8 +673,8 @@ impl Grove {
         let total = self.trees.len();
         let tasks = self.facets().counts[TASKS];
         for (id, title, n, on) in [
-            ("surface:tasks", "任务", tasks, f.task_view()),
-            ("surface:trees", "工作树", total, !f.task_view()),
+            ("surface:tasks", tr("任务"), tasks, f.task_view()),
+            ("surface:trees", tr("工作树"), total, !f.task_view()),
         ] {
             switch = switch.child(
                 self.btn(id, title, false, cx)
@@ -689,17 +693,17 @@ impl Grove {
             top = top.child(self.btn(
                 "only-changed",
                 if f.changed_only {
-                    "只看改动 ×"
+                    tr("只看改动 ×")
                 } else {
-                    "只看改动"
+                    tr("只看改动")
                 },
                 f.changed_only,
                 cx,
             ));
         }
         if f.task_view() {
-            let opts = std::iter::once("全部状态")
-                .chain(PHASES)
+            let opts = std::iter::once(tr("全部状态"))
+                .chain(PHASES.map(tr))
                 .enumerate()
                 .map(|(i, v)| (format!("phase-filter:{i}"), v.into()))
                 .collect();
@@ -707,7 +711,13 @@ impl Grove {
                 "phases",
                 opts,
                 f.phase.map_or(0, |i| i + 1),
-                if available > 630. { 88. } else { 65. },
+                if i18n::english() && available > 700. {
+                    108.
+                } else if available > 630. {
+                    88.
+                } else {
+                    65.
+                },
                 cx,
             ));
         }
@@ -716,9 +726,9 @@ impl Grove {
                 "period",
                 if f.period == Period::All {
                     if cfg.created {
-                        "创建时间"
+                        tr("创建时间")
                     } else {
-                        "最近提交"
+                        tr("最近提交")
                     }
                 } else {
                     f.period.title()
@@ -728,7 +738,7 @@ impl Grove {
             (
                 "iterations",
                 if f.iteration.is_empty() {
-                    "迭代"
+                    tr("迭代")
                 } else {
                     &f.iteration
                 },
@@ -736,21 +746,25 @@ impl Grove {
             ),
             (
                 "languages",
-                if f.lang.is_empty() { "语言" } else { &f.lang },
+                if f.lang.is_empty() {
+                    tr("语言")
+                } else {
+                    i18n::project_type(&f.lang)
+                },
                 !f.lang.is_empty(),
             ),
             (
                 "groups",
                 if f.task_view() {
-                    "展开或折叠任务"
+                    tr("展开或折叠任务")
                 } else {
-                    ["按任务", "平铺", "按仓库", "按迭代"][cfg.group]
+                    [tr("按任务"), tr("平铺"), tr("按仓库"), tr("按迭代")][cfg.group]
                 },
                 false,
             ),
         ] {
             if cmd == "groups" && f.task_view() {
-                top = top.child(self.sym("groups", "rows-2", "展开或折叠任务", cx));
+                top = top.child(self.sym("groups", "rows-2", tr("展开或折叠任务"), cx));
                 continue;
             }
             let tint = if active { p[5] } else { p[3] };
@@ -783,7 +797,7 @@ impl Grove {
                     .test_support(),
             );
         }
-        top = top.child(self.sym("sort", "arrow-down-wide-narrow", "排序", cx));
+        top = top.child(self.sym("sort", "arrow-down-wide-narrow", tr("排序"), cx));
         if f.scope != HISTORY && !self.results.rows.is_empty() {
             top = top.child(
                 div()
@@ -794,7 +808,7 @@ impl Grove {
             );
             if available > 690. {
                 top = top.child(
-                    self.btn("batch-start", "批量删除", false, cx)
+                    self.btn("batch-start", tr("批量删除"), false, cx)
                         .text_size(self.unit(11.5))
                         .text_color(rgb(p[3]))
                         .flex_none(),
@@ -804,8 +818,8 @@ impl Grove {
                     div()
                         .id("batch-tip")
                         .flex_none()
-                        .tooltip(|w, cx| Tooltip::new("批量删除").build(w, cx))
-                        .child(self.sym("batch-start", "trash", "批量删除", cx)),
+                        .tooltip(|w, cx| Tooltip::new(tr("批量删除")).build(w, cx))
+                        .child(self.sym("batch-start", "trash", tr("批量删除"), cx)),
                 );
             }
         }
@@ -831,7 +845,7 @@ impl Grove {
                 header = header.child(
                     self.btn(
                         format!("sort:{id}"),
-                        format!("{}{arrow}", SORTS[id]),
+                        format!("{}{arrow}", tr(SORTS[id])),
                         false,
                         cx,
                     )
@@ -877,22 +891,22 @@ impl Grove {
                         .items_center()
                         .justify_center()
                         .gap(self.unit(6.))
-                        .child("正在检查工作树改动…")
-                        .child(self.muted("检查完成后会自动显示匹配结果。")),
+                        .child(tr("正在检查工作树改动…"))
+                        .child(self.muted(tr("检查完成后会自动显示匹配结果。"))),
                 );
             }
             let title = if empty {
-                "添加你的第一个工作目录"
+                tr("添加你的第一个工作目录")
             } else if self.scan.is_some() {
-                "正在查找工作树…"
+                tr("正在查找工作树…")
             } else if self.trees.is_empty() {
-                "未找到工作树"
+                tr("未找到工作树")
             } else if f.scope == FAVORITE_TASKS && f.query.is_empty() {
-                "暂无匹配的收藏任务"
+                tr("暂无匹配的收藏任务")
             } else if f.task_view() {
-                "没有匹配的任务"
+                tr("没有匹配的任务")
             } else {
-                "没有匹配的工作树"
+                tr("没有匹配的工作树")
             };
             return body.child(
                 col()
@@ -907,14 +921,14 @@ impl Grove {
                             .text_size(self.unit(15.)),
                     )
                     .child(self.muted(if empty {
-                        "选择包含 Git 仓库的目录，Grove 会自动查找子目录。"
+                        tr("选择包含 Git 仓库的目录，Grove 会自动查找子目录。")
                     } else {
                         if f.scope == FAVORITE_TASKS {
-                            "点任务标题，在任务详情顶部选择「收藏」。"
+                            tr("点任务标题，在任务详情顶部选择「收藏」。")
                         } else if f.task_view() {
-                            "切换到工作树视图，可查找未关联的项目。"
+                            tr("切换到工作树视图，可查找未关联的项目。")
                         } else {
-                            "可调整扫描范围或清除筛选。"
+                            tr("可调整扫描范围或清除筛选。")
                         }
                     }))
                     .child(self.btn(
@@ -930,15 +944,15 @@ impl Grove {
                             "clear"
                         },
                         if empty {
-                            "＋  添加目录"
+                            tr("＋  添加目录")
                         } else if self.trees.is_empty() {
-                            "工作区与扫描"
+                            tr("工作区与扫描")
                         } else if f.scope == FAVORITE_TASKS {
-                            "查看我的任务"
+                            tr("查看我的任务")
                         } else if f.task_view() {
-                            "查看工作树"
+                            tr("查看工作树")
                         } else {
-                            "清除筛选"
+                            tr("清除筛选")
                         },
                         true,
                         cx,
@@ -984,7 +998,7 @@ impl Grove {
                 let folded = self.filter.folded.contains(key);
                 return base
                     .id(SharedString::from(format!("group-{n}")))
-                    .aria_label(format!("分组 {key}"))
+                    .aria_label(tr_format!("分组 {key}", "Group {key}"))
                     .cursor_pointer()
                     .pl(self.unit(9.))
                     .gap(self.unit(6.))
@@ -1045,11 +1059,11 @@ impl Grove {
                         it.to_owned()
                     }
                 }
-                1 if t.via.is_some() => format!("目录外 · {}", t.title()),
+                1 if t.via.is_some() => tr_format!("目录外 · {}", "External · {}", t.title()),
                 1 => t.title(),
                 2 => t.repo_label().to_owned(),
                 3 => t.revision().to_owned(),
-                4 => t.language(cfg).to_owned(),
+                4 => i18n::project_type(t.language(cfg)).to_owned(),
                 _ => stamp(t.stamp(cfg.created), "%m-%d %H:%M"),
             };
             let c = if on {
@@ -1202,10 +1216,11 @@ impl Render for Grove {
                 },
             )))
             .child(
-                text(format!(
+                text(tr_format!(
                     "{}{} / {} 棵工作树",
+                    "{}{} / {} worktrees",
                     if self.filter.task_view() {
-                        format!("{} 个任务 · ", self.results.task_count)
+                        tr_format!("{} 个任务 · ", "{} tasks · ", self.results.task_count)
                     } else {
                         String::new()
                     },
@@ -1221,9 +1236,9 @@ impl Render for Grove {
                 self.btn(
                     "errors",
                     if self.errors.is_empty() {
-                        self.status.clone()
+                        self.status.label()
                     } else {
-                        format!("{} 项提示 · 查看", self.errors.len())
+                        tr_format!("{} 项提示 · 查看", "{} notices · View", self.errors.len())
                     },
                     false,
                     cx,
@@ -1236,18 +1251,21 @@ impl Render for Grove {
                 self.btn(
                     "quick",
                     shortcut(if !self.prefs.shortcuts {
-                        "快速打开"
+                        tr("快速打开")
                     } else if compact {
                         "⌘K"
                     } else {
-                        "⌘K  快速打开"
+                        tr("⌘K  快速打开")
                     }),
                     false,
                     cx,
                 )
                 .flex_none(),
             )
-            .child(self.btn("help", "帮助", false, cx).text_color(rgb(p[5])));
+            .child(
+                self.btn("help", tr("帮助"), false, cx)
+                    .text_color(rgb(p[5])),
+            );
         let mut root = col()
             .id("grove")
             .size_full()

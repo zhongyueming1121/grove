@@ -4,6 +4,7 @@ use crate::{
     launcher,
     model::{Tag, Tree},
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{
     Deserializer,
@@ -26,14 +27,14 @@ struct Fields;
 impl<'de> Visitor<'de> for Fields {
     type Value = Vec<(String, &'de RawValue)>;
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("工作树标签对象")
+        f.write_str(tr("工作树标签对象"))
     }
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut keys = HashSet::new();
         let mut fields = vec![];
         while let Some((key, value)) = map.next_entry::<String, &RawValue>()? {
             if !keys.insert(key.clone()) {
-                return Err(serde::de::Error::custom("标签存在重复字段，请先核对"));
+                return Err(serde::de::Error::custom(tr("标签存在重复字段，请先核对")));
             }
             fields.push((key, value));
         }
@@ -51,15 +52,21 @@ fn read(tree: &Tree) -> Result<Option<Vec<u8>>> {
     match Tag::read_raw(&tree.git) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(ErrorKind::NotFound) => Ok(None),
-        Err(e) => bail!("标签不可读、过大或不是普通文件（{e}）"),
+        Err(e) => bail!(tr_format!(
+            "标签不可读、过大或不是普通文件（{e}）",
+            "Label is unreadable, too large or not a regular file ({e})"
+        )),
     }
 }
 
 pub fn input(value: &str) -> Result<&str> {
-    ensure!(!value.chars().any(char::is_control), "迭代必须为单行文本");
+    ensure!(
+        !value.chars().any(char::is_control),
+        tr("迭代必须为单行文本")
+    );
     let value = value.trim();
-    ensure!(!value.is_empty(), "请输入迭代，或选择「清除指定」");
-    ensure!(value.chars().count() <= 128, "迭代最多 128 个字符");
+    ensure!(!value.is_empty(), tr("请输入迭代，或选择「清除指定」"));
+    ensure!(value.chars().count() <= 128, tr("迭代最多 128 个字符"));
     Ok(value)
 }
 
@@ -72,24 +79,31 @@ pub struct Snapshot {
 }
 impl Snapshot {
     pub fn prepare(tree: &Tree, settings: &Settings) -> Result<Self> {
-        ensure!(!tree.unverified, "工作树尚未核实，请重新扫描");
+        ensure!(!tree.unverified, tr("工作树尚未核实，请重新扫描"));
         launcher::validate(tree, settings)?;
         ensure!(
             !tree.path.join(".git").symlink_metadata()?.is_symlink(),
-            "Git 目录为符号链接，无法写入"
+            tr("Git 目录为符号链接，无法写入")
         );
         let original = read(tree)?;
         let has_key = if let Some(raw) = &original {
             let current = Tag::parse(raw.strip_prefix(BOM).unwrap_or(raw), &tree.reference());
             match &current {
                 Tag::Valid(_) | Tag::Partial(_) => (),
-                Tag::Stale(_) => bail!("标签引用与当前检出不符，请先核对"),
-                _ => bail!("标签{}，请先修复", current.status()),
+                Tag::Stale(_) => bail!(tr("标签引用与当前检出不符，请先核对")),
+                _ => bail!(tr_format!(
+                    "标签{}，请先修复",
+                    "Label issue ({}). Fix it first.",
+                    current.status()
+                )),
             }
-            ensure!(tree.tag == current, "标签已变化，请刷新后重试");
+            ensure!(tree.tag == current, tr("标签已变化，请刷新后重试"));
             fields(raw)?.iter().any(|(key, _)| key == "iteration")
         } else {
-            ensure!(matches!(tree.tag, Tag::Missing), "标签已移除，请刷新后重试");
+            ensure!(
+                matches!(tree.tag, Tag::Missing),
+                tr("标签已移除，请刷新后重试")
+            );
             false
         };
         Ok(Self {
@@ -132,14 +146,14 @@ impl Snapshot {
             write!(out, ",\n  \"iteration\": {}", serde_json::to_string(v)?)?;
         }
         out.extend_from_slice(b"\n}\n");
-        ensure!(out.len() <= 1024 * 1024, "修改后的标签超过 1 MiB");
+        ensure!(out.len() <= 1024 * 1024, tr("修改后的标签超过 1 MiB"));
         Ok(out)
     }
     fn unchanged(&self, settings: &Settings) -> Result<()> {
         launcher::validate(&self.tree, settings)?;
         ensure!(
             read(&self.tree)? == self.original,
-            "编辑期间标签已变化，未覆盖，请重新载入"
+            tr("编辑期间标签已变化，未覆盖，请重新载入")
         );
         Ok(())
     }
@@ -157,13 +171,13 @@ impl Snapshot {
         ensure!(
             matches!(parsed, Tag::Valid(_) | Tag::Partial(_))
                 && parsed.explicit_iteration() == value.unwrap_or_default(),
-            "无法校验新标签"
+            tr("无法校验新标签")
         );
         // Serialize concurrent Grove windows without leaving lock files in Git.
         #[cfg(unix)]
         let _lock = {
             let dir = std::fs::File::open(&tree.git)?;
-            dir.try_lock().context("其他窗口正在编辑，请稍后重试")?;
+            dir.try_lock().context(tr("其他窗口正在编辑，请稍后重试"))?;
             dir
         };
         #[cfg(windows)]
@@ -178,16 +192,16 @@ impl Snapshot {
                 .share_mode(0)
                 .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
                 .open(tree.git.join("grove-iteration.lock"))
-                .context("无法取得标签写入锁，请检查权限或稍后重试")?
+                .context(tr("无法取得标签写入锁，请检查权限或稍后重试"))?
         };
         let mut tmp =
-            NamedTempFile::new_in(&tree.git).context("无法在 Git 私有目录创建临时文件")?;
+            NamedTempFile::new_in(&tree.git).context(tr("无法在 Git 私有目录创建临时文件"))?;
         tmp.write_all(&out)?;
         if self.original.is_some() {
             let meta = path.symlink_metadata()?;
             ensure!(
                 meta.is_file() && !meta.permissions().readonly(),
-                "标签只读或不是普通文件"
+                tr("标签只读或不是普通文件")
             );
             tmp.as_file().set_permissions(meta.permissions())?;
         }
@@ -195,15 +209,15 @@ impl Snapshot {
         self.unchanged(settings)?;
         if self.original.is_none() {
             tmp.persist_noclobber(&path)
-                .context("无法新建标签，文件可能已存在")?;
+                .context(tr("无法新建标签，文件可能已存在"))?;
         } else {
-            tmp.persist(&path).context("替换标签失败")?;
+            tmp.persist(&path).context(tr("替换标签失败"))?;
         }
         ensure!(
             read(tree)?.as_deref() == Some(out.as_slice()),
-            "写入后标签已变化，请重新核对"
+            tr("写入后标签已变化，请重新核对")
         );
-        launcher::validate(tree, settings).context("写入后工作树已变化，请重新扫描")?;
+        launcher::validate(tree, settings).context(tr("写入后工作树已变化，请重新扫描"))?;
         Ok(parsed)
     }
 }

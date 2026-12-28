@@ -6,7 +6,11 @@
 
 [English](README.md) · 简体中文 · [工作树标签](docs/labels.md#中文说明) · [开发指南](CONTRIBUTING.md)
 
-Grove 是一款管理 Git 工作树的原生桌面工具。选中任务，就能看到哪些仓库有改动，并用对应的编辑器打开工作树。应用使用 Rust、GPUI、GPUI Kit 和 SQLite 构建，当前界面语言为简体中文。
+Grove 是一款管理 Git 工作树的原生桌面工具。选中任务，就能看到哪些仓库有改动，并用对应的编辑器打开工作树。应用使用 Rust、GPUI、GPUI Kit 和 SQLite 构建，支持简体中文和英文。打开 **设置 → 通用 → 界面语言 / Language** 即可预览切换。保存后重启仍然生效，取消则恢复原语言。
+
+## 下载安装
+
+[下载 Grove](https://github.com/zhongyueming1121/grove/releases/latest) · Apple 芯片的 Mac 选 **macOS arm64**，Intel Mac 选 **macOS x64**，搭载 64 位 Intel 或 AMD 处理器的 Windows 电脑选 **Windows x64**。
 
 ## 一个任务涉及三个仓库时
 
@@ -23,7 +27,7 @@ Grove 是一款管理 Git 工作树的原生桌面工具。选中任务，就能
 
 | 平台 | 其他工具 |
 | --- | --- |
-| macOS，Apple 芯片 | Xcode 命令行工具、Python 3 |
+| macOS，Apple 芯片或 Intel | Xcode 命令行工具、Python 3 |
 | Windows x64 | Rust MSVC x64、Visual Studio 2022 C++ 构建工具、含 `rc.exe` 和 `fxc.exe` 的 Windows SDK、CMake、PowerShell 7 |
 
 ```sh

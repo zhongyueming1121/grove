@@ -1,9 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-test "$(uname -sm)" = "Darwin arm64"
-cargo build --release --locked
-target="${CARGO_TARGET_DIR:-target}"
+test "$(uname -s)" = Darwin
+case "${1:-$(uname -m)}" in
+  arm64) arch=arm64; triple=aarch64-apple-darwin; label=arm64 ;;
+  x64|x86_64) arch=x86_64; triple=x86_64-apple-darwin; label=x64 ;;
+  *) echo "Usage: $0 [arm64|x64]" >&2; exit 2 ;;
+esac
+cargo build --release --locked --bin grove --target "$triple"
+target="${CARGO_TARGET_DIR:-target}/$triple"
+image="Grove-mac-$label.dmg"
 dist="${GROVE_DIST:-dist}"
 mkdir -p "$dist"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/GroveStage.XXXXXXXX")
@@ -30,12 +36,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-lipo "$app/Contents/MacOS/Grove" -verify_arch arm64
+lipo "$app/Contents/MacOS/Grove" -verify_arch "$arch"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 swift tests/mac-icon.swift "$app"
 ditto "$app" "$dist/Grove.app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -ov -volname "Grove" -format UDZO -srcfolder "$stage" "$dist/Grove-mac-arm64.dmg"
-hdiutil verify "$dist/Grove-mac-arm64.dmg"
-(cd "$dist" && shasum -a 256 Grove-mac-arm64.dmg | tee Grove-mac-arm64.dmg.sha256)
+hdiutil create -ov -volname "Grove" -format UDZO -srcfolder "$stage" "$dist/$image"
+hdiutil verify "$dist/$image"
+(cd "$dist" && shasum -a 256 "$image" | tee "$image.sha256")

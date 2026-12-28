@@ -54,9 +54,13 @@ Use a graphical x64 Windows session, PowerShell 7, Python 3, Node.js and the too
 .\tests\windows_acceptance.ps1 -Output "$env:TEMP\GroveAcceptance"
 ```
 
+## Check language switching
+
+Build a debug binary with `cargo build --locked --features driver` and run `python3 tests/language.py target/debug/grove` (on Windows, use `python tests/language.py target/debug/grove.exe`). This test uses a temporary settings profile. Distribution builds must omit the driver.
+
 ## Package a local build
 
-- **macOS on Apple silicon** — run `bash package-mac.sh` in a graphical session. The script creates an ad hoc signed app and a disk image. This build is not notarized.
+- **macOS** — run `bash package-mac.sh` in a graphical session to build for the host architecture. To build for Intel on Apple silicon, run `rustup target add x86_64-apple-darwin` and then `bash package-mac.sh x64`. Pass `arm64` for Apple silicon. The script creates an ad hoc signed app and a separate disk image for each architecture. These builds are not notarized.
 - **Windows x64** — install WiX Toolset 3.14 and run `.\package-windows.ps1 -WixBin "$env:WIX\bin"` in PowerShell 7 to create an MSI.
 
 Both scripts write to `dist/` by default. Inspect the accompanying SHA-256 checksum before distributing a build. Packaging does not publish a release.

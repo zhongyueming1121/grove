@@ -1,4 +1,5 @@
 use crate::config::Settings;
+use crate::{i18n::tr, tr_format};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -131,13 +132,13 @@ impl Tag {
     }
     pub fn status(&self) -> &'static str {
         match self {
-            Self::Missing => "未标注",
-            Self::Partial(_) => "待补标",
-            Self::Malformed => "格式错误",
-            Self::Unsupported => "版本不支持",
-            Self::Unreadable => "无法读取",
-            Self::Stale(_) => "待复核",
-            Self::Valid(_) => "已标注",
+            Self::Missing => tr("未标注"),
+            Self::Partial(_) => tr("待补标"),
+            Self::Malformed => tr("格式错误"),
+            Self::Unsupported => tr("版本不支持"),
+            Self::Unreadable => tr("无法读取"),
+            Self::Stale(_) => tr("待复核"),
+            Self::Valid(_) => tr("已标注"),
         }
     }
     pub fn explicit_iteration(&self) -> &str {
@@ -248,7 +249,7 @@ impl Tree {
     pub fn iteration(&self, fallback: bool) -> (&str, &'static str) {
         let value = self.tag.explicit_iteration();
         if !value.is_empty() {
-            return (value, "标签 · iteration");
+            return (value, tr("标签 · iteration"));
         }
         self.inferred_iteration(fallback)
     }
@@ -259,16 +260,17 @@ impl Tree {
             && v.split('.')
                 .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
         {
-            return (v, "分支前缀");
+            return (v, tr("分支前缀"));
         }
-        ("", "未标明")
+        ("", tr("未标明"))
     }
     pub fn patch_prompt(&self) -> String {
-        format!(
+        tr_format!(
             "请补标工作树 {}\n当前版本 {}\n\n{}",
+            "Label this worktree {}\nCurrent revision {}\n\n{}",
             self.path.display(),
             self.reference(),
-            AI_RULE
+            tr(AI_RULE)
         )
     }
     pub fn stamp(&self, created: bool) -> Option<i64> {

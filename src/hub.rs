@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::{config::Settings, model::Tree};
 use anyhow::{Result, ensure};
 use std::path::{Path, PathBuf};
@@ -46,7 +47,7 @@ pub fn open_doc(path: &Path) -> Result<()> {
         path.extension().is_some_and(|e| e == "md")
             && path.is_file()
             && dunce::canonicalize(path)? == path,
-        "文档已移动，请重新选择任务"
+        tr("文档已移动，请重新选择任务")
     );
     crate::launcher::open_folder(path)
 }

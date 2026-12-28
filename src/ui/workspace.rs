@@ -150,7 +150,7 @@ impl Grove {
         } else {
             self.errors
                 .iter()
-                .filter(|e| e.starts_with("扫描 · ") || e.starts_with("监听 · "))
+                .filter(|e| scan_error(e) || watch_error(e))
                 .collect()
         };
         let outside = rows.iter().filter(|t| !s.includes(&t.path)).count();
@@ -161,17 +161,17 @@ impl Grove {
         }
         for extra in [false, true] {
             let (section, add, manual) = if extra {
-                ("额外扫描目录", "browse-extra", "form:extra")
+                (tr("额外扫描目录"), "browse-extra", "form:extra")
             } else {
-                ("工作区目录", "browse-root", "form:root")
+                (tr("工作区目录"), "browse-root", "form:root")
             };
             page = page.child(
                 row()
                     .mt(self.unit(if extra { 16. } else { 0. }))
                     .child(text(section).font_weight(FontWeight::SEMIBOLD))
                     .child(flex())
-                    .child(self.btn(manual, "输入路径…", false, cx))
-                    .child(self.outline(add, "＋ 添加", cx)),
+                    .child(self.btn(manual, tr("输入路径…"), false, cx))
+                    .child(self.outline(add, tr("＋ 添加"), cx)),
             );
             let mut empty = true;
             for (i, r) in s.roots.iter().enumerate().filter(|(_, r)| r.extra == extra) {
@@ -182,11 +182,16 @@ impl Grove {
                     .filter(|t| s.source(t.via.as_ref().unwrap_or(&t.path)) == Some(r))
                     .collect();
                 let status = if r.paused {
-                    "已暂停".into()
+                    tr("已暂停").into()
                 } else if waiting {
-                    "核对中…".into()
+                    tr("核对中…").into()
                 } else {
-                    format!("{} 个任务 · {} 棵工作树", tasks(&subset), subset.len())
+                    tr_format!(
+                        "{} 个任务 · {} 棵工作树",
+                        "{} tasks · {} worktrees",
+                        tasks(&subset),
+                        subset.len()
+                    )
                 };
                 page = page.child(
                     self.setting_line()
@@ -198,7 +203,7 @@ impl Grove {
                                 .child(self.muted(short(&r.path))),
                         )
                         .child(self.muted(status))
-                        .child(self.sym(&format!("ws-more:{i}"), "ellipsis", "目录操作", cx)),
+                        .child(self.sym(&format!("ws-more:{i}"), "ellipsis", tr("目录操作"), cx)),
                 );
                 if ui.expanded == Some(i) {
                     page = page
@@ -206,29 +211,35 @@ impl Grove {
                             row()
                                 .flex_wrap()
                                 .my(self.unit(5.))
-                                .child(self.btn(format!("form:alias:{i}"), "修改名称", false, cx))
+                                .child(self.btn(
+                                    format!("form:alias:{i}"),
+                                    tr("修改名称"),
+                                    false,
+                                    cx,
+                                ))
                                 .child(self.btn(
                                     format!("ws-reveal:{i}"),
-                                    launcher::REVEAL,
+                                    tr(launcher::REVEAL),
                                     false,
                                     cx,
                                 ))
                                 .child(self.btn(
                                     format!("ws-pause:{i}"),
                                     if r.paused {
-                                        "恢复扫描"
+                                        tr("恢复扫描")
                                     } else {
-                                        "暂停扫描"
+                                        tr("暂停扫描")
                                     },
                                     false,
                                     cx,
                                 ))
-                                .child(self.btn(format!("remove:{i}"), "移除", false, cx)),
+                                .child(self.btn(format!("remove:{i}"), tr("移除"), false, cx)),
                         )
-                        .child(self.hint("暂停或移除只影响扫描范围，不会删除磁盘上的文件。"));
+                        .child(self.hint(tr("暂停或移除只影响扫描范围，不会删除磁盘上的文件。")));
                 }
                 if extra {
-                    let mut options = vec![(format!("ws-owner:{i}:none"), "独立识别".to_string())];
+                    let mut options =
+                        vec![(format!("ws-owner:{i}:none"), tr("独立识别").to_string())];
                     let mut index = 0;
                     for (j, base) in s.roots.iter().enumerate().filter(|(_, b)| !b.extra) {
                         if r.owner.as_ref() == Some(&base.path) {
@@ -238,7 +249,7 @@ impl Grove {
                     }
                     page = page.child(
                         self.setting_line()
-                            .child(self.muted("相同任务号归入"))
+                            .child(self.muted(tr("相同任务号归入")))
                             .child(flex())
                             .child(self.dropdown(&format!("owner-{i}"), options, index, 195., cx)),
                     );
@@ -250,16 +261,16 @@ impl Grove {
                         .mt(self.unit(6.))
                         .flex_wrap()
                         .when(empty, |d| {
-                            d.child(self.muted("补充 Git 未登记的独立克隆。"))
+                            d.child(self.muted(tr("补充 Git 未登记的独立克隆。")))
                         })
                         .child(flex())
                         .child(
                             self.btn(
                                 "ws-discover",
                                 if ui.suggestions.is_some() {
-                                    "收起建议"
+                                    tr("收起建议")
                                 } else {
-                                    "发现 AI 工作目录…"
+                                    tr("发现 AI 工作目录…")
                                 },
                                 false,
                                 cx,
@@ -269,46 +280,47 @@ impl Grove {
                 );
                 if let Some(paths) = &ui.suggestions {
                     if paths.is_empty() {
-                        page = page
-                            .child(self.hint("常用位置没有其他可添加的工作目录。可手动输入路径。"));
+                        page = page.child(
+                            self.hint(tr("常用位置没有其他可添加的工作目录。可手动输入路径。")),
+                        );
                     }
                     for (i, (label, p)) in paths.iter().enumerate() {
                         page = page.child(
                             self.setting_line()
                                 .child(text(label))
                                 .child(self.muted(short(p)).flex_1().min_w_0())
-                                .child(self.outline(&format!("ws-suggest:{i}"), "添加", cx)),
+                                .child(self.outline(&format!("ws-suggest:{i}"), tr("添加"), cx)),
                         );
                     }
                 }
             } else if empty {
-                page = page.child(self.hint("选择存放项目的上层目录，重叠路径自动去重。"));
+                page = page.child(self.hint(tr("选择存放项目的上层目录，重叠路径自动去重。")));
             }
         }
         page = page
-            .child(self.sub("扫描方式"))
+            .child(self.sub(tr("扫描方式")))
             .child(
                 self.setting_line()
-                    .child(self.btn("ws-mode:0", "智能扫描", s.linked, cx))
-                    .child(self.btn("ws-mode:1", "指定目录", !s.linked, cx))
+                    .child(self.btn("ws-mode:0", tr("智能扫描"), s.linked, cx))
+                    .child(self.btn("ws-mode:1", tr("指定目录"), !s.linked, cx))
                     .child(self.scan_help()),
             )
             .child(self.hint(if s.linked {
                 if s.nested {
-                    "跟随 Git 登记，检查关联工作树及其嵌套仓库。"
+                    tr("跟随 Git 登记，检查关联工作树及其嵌套仓库。")
                 } else {
-                    "跟随 Git 登记，发现目录外的关联工作树。"
+                    tr("跟随 Git 登记，发现目录外的关联工作树。")
                 }
             } else {
-                "仅扫描上方已启用的目录，不向外查找。"
+                tr("仅扫描上方已启用的目录，不向外查找。")
             }))
-            .child(self.checkbox("pref:automatic", "自动检测工作树变化", s.automatic, cx))
+            .child(self.checkbox("pref:automatic", tr("自动检测工作树变化"), s.automatic, cx))
             .child(row().mt(self.unit(7.)).child(self.btn(
                 "ws-advanced",
                 if ui.advanced {
-                    "⌄  高级设置"
+                    tr("⌄  高级设置")
                 } else {
-                    "›  高级设置"
+                    tr("›  高级设置")
                 },
                 false,
                 cx,
@@ -318,16 +330,16 @@ impl Grove {
                 page = page
                     .child(self.setting_line().child(self.checkbox(
                         "pref:nested",
-                        "检查关联工作树里的嵌套仓库",
+                        tr("检查关联工作树里的嵌套仓库"),
                         s.nested,
                         cx,
                     )))
                     .when(s.nested, |d| {
                         d.child(
                             self.options(
-                                "向下检查深度",
+                                tr("向下检查深度"),
                                 "nested-depth",
-                                &["2 层", "4 层（默认）", "8 层", "12 层"],
+                                &[tr("2 层"), tr("4 层（默认）"), tr("8 层"), tr("12 层")],
                                 NESTED_DEPTHS
                                     .iter()
                                     .position(|n| *n == s.nested_depth)
@@ -335,30 +347,34 @@ impl Grove {
                                 cx,
                             ),
                         )
-                        .child(
-                            self.hint("从已登记的关联工作树向下查找，不跟随嵌套仓库的其他工作树。"),
-                        )
+                        .child(self.hint(tr(
+                            "从已登记的关联工作树向下查找，不跟随嵌套仓库的其他工作树。",
+                        )))
                     });
             }
             page = page.child(
                 self.setting_line()
-                    .child(text("排除目录"))
+                    .child(text(tr("排除目录")))
                     .child(flex())
-                    .child(self.btn("form:exclude", "输入路径…", false, cx))
-                    .child(self.outline("browse-exclude", "＋ 添加", cx)),
+                    .child(self.btn("form:exclude", tr("输入路径…"), false, cx))
+                    .child(self.outline("browse-exclude", tr("＋ 添加"), cx)),
             );
             for (i, p) in s.exclusions.iter().enumerate() {
                 page = page.child(
                     self.setting_line()
                         .child(text(short(p)).min_w_0().flex_1())
-                        .child(self.btn(format!("ws-unexclude:{i}"), "取消排除", false, cx)),
+                        .child(self.btn(format!("ws-unexclude:{i}"), tr("取消排除"), false, cx)),
                 );
             }
         }
         let count = if waiting {
-            "正在核对扫描范围…".to_string()
+            tr("正在核对扫描范围…").to_string()
         } else {
-            format!("{n} 个任务 · {} 棵工作树", rows.len())
+            tr_format!(
+                "{n} 个任务 · {} 棵工作树",
+                "{n} tasks · {} worktrees",
+                rows.len()
+            )
         };
         page = page.child(
             self.setting_line()
@@ -371,8 +387,8 @@ impl Grove {
                         .test_support(),
                 )
                 .child(flex())
-                .child(self.btn("ws-rescan", "重新扫描", false, cx))
-                .child(self.btn("ws-detail:0", "扫描详情  ›", false, cx)),
+                .child(self.btn("ws-rescan", tr("重新扫描"), false, cx))
+                .child(self.btn("ws-detail:0", tr("扫描详情  ›"), false, cx)),
         );
         if !waiting {
             let before: Vec<_> = self.trees.iter().collect();
@@ -380,8 +396,9 @@ impl Grove {
             let dw = rows.len() as isize - before.len() as isize;
             if dt != 0 || dw != 0 {
                 page = page.child(
-                    self.hint(format!(
-                        "保存后  任务 {dt:+}  ·  工作树 {dw:+}，磁盘文件不变。"
+                    self.hint(tr_format!(
+                        "保存后  任务 {dt:+}  ·  工作树 {dw:+}，磁盘文件不变。",
+                        "After saving   Tasks {dt:+} · Worktrees {dw:+}. Files stay on disk."
                     ))
                     .text_color(rgb(self.pal[6])),
                 );
@@ -389,10 +406,10 @@ impl Grove {
             page = page.child(
                 row().flex_wrap().mt(self.unit(5.)).children(
                     [
-                        ("目录内", rows.len() - outside),
-                        ("目录外", outside),
-                        ("未关联", unassigned),
-                        ("异常", errors.len()),
+                        (tr("目录内"), rows.len() - outside),
+                        (tr("目录外"), outside),
+                        (tr("未关联"), unassigned),
+                        (tr("异常"), errors.len()),
                     ]
                     .into_iter()
                     .enumerate()
@@ -422,16 +439,22 @@ impl Grove {
         page = page
             .child(
                 row()
-                    .child(self.btn("ws-detail", "‹  返回", false, cx))
+                    .child(self.btn("ws-detail", tr("‹  返回"), false, cx))
                     .child(flex())
-                    .child(self.muted("同一路径只显示一次")),
+                    .child(self.muted(tr("同一路径只显示一次"))),
             )
             .child(
                 row().flex_wrap().my(self.unit(10.)).children(
-                    ["全部", "目录内", "目录外", "未关联", "异常"]
-                        .iter()
-                        .enumerate()
-                        .map(|(i, k)| self.btn(format!("ws-detail:{i}"), *k, kind == i, cx)),
+                    [
+                        tr("全部"),
+                        tr("目录内"),
+                        tr("目录外"),
+                        tr("未关联"),
+                        tr("异常"),
+                    ]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, k)| self.btn(format!("ws-detail:{i}"), *k, kind == i, cx)),
                 ),
             );
         let s = self.cfg();
@@ -447,8 +470,9 @@ impl Grove {
                 .iter()
                 .filter(|t| t.via.is_some() && t.container.is_none())
                 .count();
-            page = page.child(self.hint(format!(
-                "目录外来源    Git 登记 {linked}    嵌套仓库 {nested}"
+            page = page.child(self.hint(tr_format!(
+                "目录外来源    Git 登记 {linked}    嵌套仓库 {nested}",
+                "Outside    Git {linked}    Nested {nested}"
             )));
         }
         rows.sort_by_key(|t| (&t.via, &t.path));
@@ -457,13 +481,18 @@ impl Grove {
         let at = self.workspace_ui.page.min(last);
         page = page.child(
             row()
-                .child(self.muted(format!("共 {total} 项  ·  第 {} / {} 页", at + 1, last + 1)))
+                .child(self.muted(tr_format!(
+                    "共 {total} 项  ·  第 {} / {} 页",
+                    "{total} items · Page {} / {}",
+                    at + 1,
+                    last + 1
+                )))
                 .child(flex())
                 .when(at > 0, |d| {
-                    d.child(self.btn(format!("ws-page:{}", at - 1), "上一页", false, cx))
+                    d.child(self.btn(format!("ws-page:{}", at - 1), tr("上一页"), false, cx))
                 })
                 .when(at < last, |d| {
-                    d.child(self.btn(format!("ws-page:{}", at + 1), "下一页", false, cx))
+                    d.child(self.btn(format!("ws-page:{}", at + 1), tr("下一页"), false, cx))
                 }),
         );
         if kind == 4 {
@@ -473,23 +502,26 @@ impl Grove {
         } else {
             for t in rows.into_iter().skip(at * PAGE).take(PAGE) {
                 let (source, via) = if let Some(c) = &t.container {
-                    ("嵌套仓库", short(c))
+                    (tr("嵌套仓库"), short(c))
                 } else if let Some(p) = &t.via {
-                    ("Git 登记", short(p))
+                    (tr("Git 登记"), short(p))
                 } else {
-                    ("目录扫描", s.source(&t.path).map(title).unwrap_or_default())
+                    (
+                        tr("目录扫描"),
+                        s.source(&t.path).map(title).unwrap_or_default(),
+                    )
                 };
                 let task = if t.task_title.is_empty() {
-                    "未关联任务"
+                    tr("未关联任务")
                 } else {
                     &t.task_title
                 };
                 let state = if t.unverified {
-                    "待核对"
+                    tr("待核对")
                 } else if t.task_source.is_empty() {
-                    "无任务号"
+                    tr("无任务号")
                 } else {
-                    &t.task_source
+                    tr(&t.task_source)
                 };
                 page = page.child(
                     col()

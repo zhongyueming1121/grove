@@ -1,4 +1,5 @@
 use super::*;
+use crate::{i18n::tr, tr_format};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -35,9 +36,14 @@ impl Tool {
         if self == Self::Codex {
             return thread_id(raw);
         }
-        ensure!(!raw.contains("://"), "请填写完整会话 ID");
-        let id = thread_id(raw)
-            .map_err(|_| anyhow::anyhow!("请输入完整的 {} 会话 UUID", self.label()))?;
+        ensure!(!raw.contains("://"), tr("请填写完整会话 ID"));
+        let id = thread_id(raw).map_err(|_| {
+            anyhow::anyhow!(tr_format!(
+                "请输入完整的 {} 会话 UUID",
+                "Enter the full {} session UUID",
+                self.label()
+            ))
+        })?;
         Ok(format!("{}@{}", self.command(), id))
     }
     pub fn metadata(self, id: &str, cwd: PathBuf, updated: i64, hook: bool) -> Result<Match> {
@@ -121,7 +127,7 @@ fn files(path: &Path) -> Result<Vec<fs::DirEntry>> {
     if !path.try_exists()? {
         return Ok(vec![]);
     }
-    ensure!(!path.is_symlink(), "索引目录为符号链接");
+    ensure!(!path.is_symlink(), tr("索引目录为符号链接"));
     Ok(fs::read_dir(path)?
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))

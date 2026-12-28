@@ -1,5 +1,6 @@
 //! Opt-in SessionStart hooks. No AI messages or commands come from worktrees.
 use crate::sessions::{Locations, Match, Preferences, Tool};
+use crate::{i18n::tr, tr_format};
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
@@ -29,11 +30,14 @@ struct Start {
     session_id: String,
 }
 pub fn record(dir: &Path, tool: Tool, stream: impl Read) -> Result<()> {
-    let i = TOOLS.iter().position(|t| *t == tool).context("未知来源")?;
+    let i = TOOLS
+        .iter()
+        .position(|t| *t == tool)
+        .context(tr("未知来源"))?;
     let event: Start = serde_json::from_reader(stream.take(131072))?;
     ensure!(
         event.hook_event_name == "SessionStart" && event.cwd.is_absolute(),
-        "事件无效"
+        tr("事件无效")
     );
     let id = tool.key(&event.session_id)?;
     let root = dunce::canonicalize(event.cwd)?;
@@ -101,16 +105,16 @@ fn updated(bytes: &[u8], install: bool, tool: Tool, exe: &Path) -> Result<Vec<u8
     let mut data: Value = serde_json::from_slice(bytes)?;
     let hooks = data
         .as_object_mut()
-        .context("配置不是 JSON 对象")?
+        .context(tr("配置不是 JSON 对象"))?
         .entry("hooks")
         .or_insert(json!({}))
         .as_object_mut()
-        .context("hooks 格式不兼容")?;
+        .context(tr("hooks 格式不兼容"))?;
     let groups = hooks
         .entry("SessionStart")
         .or_insert(json!([]))
         .as_array_mut()
-        .context("SessionStart 格式不兼容")?;
+        .context(tr("SessionStart 格式不兼容"))?;
     groups.retain_mut(|group| {
         let Some(entries) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
             return true;
@@ -122,16 +126,16 @@ fn updated(bytes: &[u8], install: bool, tool: Tool, exe: &Path) -> Result<Vec<u8
     if install {
         ensure!(
             exe.is_absolute() && !exe.starts_with("/Volumes"),
-            "请先将 Grove 安装到应用程序"
+            tr("请先将 Grove 安装到应用程序")
         );
-        let target = exe.to_str().context("程序路径无效")?;
-        ensure!(!target.chars().any(char::is_control), "程序路径无效");
+        let target = exe.to_str().context(tr("程序路径无效"))?;
+        ensure!(!target.chars().any(char::is_control), tr("程序路径无效"));
         #[cfg(windows)]
         let quoted = {
             // The same hook can run through cmd or Git Bash. Refuse shell expansion.
             ensure!(
                 !target.contains(['"', '%', '!', '$', '`']),
-                "安装目录含有无法安全转义的字符"
+                tr("安装目录含有无法安全转义的字符")
             );
             format!("\"{}\"", target.replace('\\', "/"))
         };
@@ -151,16 +155,19 @@ fn updated(bytes: &[u8], install: bool, tool: Tool, exe: &Path) -> Result<Vec<u8
     Ok(new)
 }
 fn previous(p: &Path) -> Result<Option<Vec<u8>>> {
-    ensure!(!p.is_symlink(), "不修改符号链接");
+    ensure!(!p.is_symlink(), tr("不修改符号链接"));
     if !p.try_exists()? {
         return Ok(None);
     }
     let m = p.metadata()?;
-    ensure!(m.is_file() && m.len() < 4 * 1024 * 1024, "配置文件不兼容");
+    ensure!(
+        m.is_file() && m.len() < 4 * 1024 * 1024,
+        tr("配置文件不兼容")
+    );
     Ok(Some(fs::read(p)?))
 }
 fn put(p: &Path, old: Option<&[u8]>, bytes: Option<&[u8]>) -> Result<()> {
-    let dir = p.parent().context("目录无效")?;
+    let dir = p.parent().context(tr("目录无效"))?;
     fs::create_dir_all(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     if let Some(v) = bytes {
@@ -169,7 +176,7 @@ fn put(p: &Path, old: Option<&[u8]>, bytes: Option<&[u8]>) -> Result<()> {
     }
     ensure!(
         previous(p)?.as_deref() == old,
-        "配置已被其他程序更改，请重试"
+        tr("配置已被其他程序更改，请重试")
     );
     if bytes.is_some() {
         tmp.persist(p)?;
@@ -185,20 +192,29 @@ pub fn configure(paths: &Locations, old: [bool; 2], new: [bool; 2], exe: &Path) 
             continue;
         }
         let p = paths.settings(i);
-        let prev = previous(&p).with_context(|| format!("无法读取 {}", p.display()))?;
+        let prev = previous(&p)
+            .with_context(|| tr_format!("无法读取 {}", "Cannot read {}", p.display()))?;
         if !new[i] && prev.is_none() {
             continue;
         }
-        let next = updated(prev.as_deref().unwrap_or(b"{}"), new[i], tool, exe)
-            .with_context(|| format!("无法更新 {}，请检查文件格式及安装位置", p.display()))?;
+        let next =
+            updated(prev.as_deref().unwrap_or(b"{}"), new[i], tool, exe).with_context(|| {
+                tr_format!(
+                    "无法更新 {}，请检查文件格式及安装位置",
+                    "Cannot update {}. Check the file format and install location.",
+                    p.display()
+                )
+            })?;
         edits.push((p, prev, next));
     }
     for (i, (p, prev, next)) in edits.iter().enumerate() {
         if let Err(e) = put(p, prev.as_deref(), Some(next)) {
             for (file, before, after) in &edits[..i] {
-                put(file, Some(after), before.as_deref()).context("请核对两份工具的 Hook 配置")?;
+                put(file, Some(after), before.as_deref())
+                    .context(tr("请核对两份工具的 Hook 配置"))?;
             }
-            return Err(e).with_context(|| format!("无法保存 {}", p.display()));
+            return Err(e)
+                .with_context(|| tr_format!("无法保存 {}", "Cannot save {}", p.display()));
         }
     }
     Ok(())

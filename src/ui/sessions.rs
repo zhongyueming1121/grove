@@ -140,15 +140,15 @@ impl Grove {
     }
 
     fn persist_sessions(&mut self, links: Links) -> anyhow::Result<()> {
-        anyhow::ensure!(!self.active_task.is_empty(), "请重新选择任务");
+        anyhow::ensure!(!self.active_task.is_empty(), tr("请重新选择任务"));
         let db = self
             .db
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("本地配置不可写"))?;
+            .ok_or_else(|| anyhow::anyhow!(tr("本地配置不可写")))?;
         let mut prefs = self.prefs.clone();
         prefs.sessions.insert(self.active_task.clone(), links);
         db.save(&prefs)
-            .map_err(|_| anyhow::anyhow!("保存会话关联失败，请重试"))?;
+            .map_err(|_| anyhow::anyhow!(tr("保存会话关联失败，请重试")))?;
         self.prefs = prefs;
         Ok(())
     }
@@ -216,7 +216,7 @@ impl Grove {
                 if let Some(link) = link {
                     self.open_ai(Some(link.clone()), link.cwd.clone(), None, cx);
                 } else {
-                    self.toast("会话链接已失效，请重新关联", cx);
+                    self.toast(tr("会话链接已失效，请重新关联"), cx);
                 }
                 return;
             }
@@ -268,13 +268,13 @@ impl Grove {
         row()
             .gap(self.unit(4.))
             .child(
-                self.btn("resume-task", "继续开发   ↵", true, cx)
+                self.btn("resume-task", tr("继续开发   ↵"), true, cx)
                     .flex_1()
                     .justify_center(),
             )
             .when(!active.is_empty(), |r| {
                 r.child(
-                    self.btn("session-return", "返回会话", false, cx)
+                    self.btn("session-return", tr("返回会话"), false, cx)
                         .flex_none(),
                 )
             })
@@ -299,16 +299,16 @@ impl Grove {
             })
             .count();
         let title = if active.is_empty() {
-            "AI 会话".into()
+            tr("AI 会话").into()
         } else {
-            format!("AI 会话  {}", active.len())
+            tr_format!("AI 会话  {}", "AI sessions  {}", active.len())
         };
         let action = if candidates > 0 {
-            format!("选择关联 · {candidates}")
+            tr_format!("选择关联 · {candidates}", "Choose link · {candidates}")
         } else if active.is_empty() {
-            "＋ 关联".into()
+            tr("＋ 关联").into()
         } else {
-            "管理".into()
+            tr("管理").into()
         };
         let mut body = body.child(self.line()).child(
             row()
@@ -339,9 +339,9 @@ impl Grove {
                 })
                 .collect::<Vec<_>>();
             let title = if ids.is_empty() {
-                "终端".into()
+                tr("终端").into()
             } else {
-                format!("关联终端  {}", ids.len())
+                tr_format!("关联终端  {}", "Linked terminals  {}", ids.len())
             };
             body = body.child(self.line()).child(
                 row()
@@ -349,7 +349,7 @@ impl Grove {
                     .child(self.muted(title))
                     .child(flex())
                     .child(
-                        self.btn("session-terminals", "＋ 打开", false, cx)
+                        self.btn("session-terminals", tr("＋ 打开"), false, cx)
                             .text_color(rgb(self.pal[6])),
                     ),
             );
@@ -392,15 +392,18 @@ impl Grove {
                 .gap(self.unit(5.))
                 .child(text(task).flex_1().font_weight(FontWeight::SEMIBOLD))
                 .when(self.prefs.discover_sessions, |r| {
-                    r.child(self.btn("session-refresh", "刷新", false, cx).flex_none())
+                    r.child(
+                        self.btn("session-refresh", tr("刷新"), false, cx)
+                            .flex_none(),
+                    )
                 })
                 .child(
-                    self.btn("form:session-link", "＋ 手动关联…", true, cx)
+                    self.btn("form:session-link", tr("＋ 手动关联…"), true, cx)
                         .flex_none(),
                 ),
         );
         if !active.is_empty() {
-            page = page.child(self.sub("已关联 · 点击名称返回会话"));
+            page = page.child(self.sub(tr("已关联 · 点击名称返回会话")));
             for (i, link) in active.iter().enumerate() {
                 let id = &link.id;
                 let mut r = row()
@@ -408,26 +411,26 @@ impl Grove {
                     .gap(self.unit(4.))
                     .child(self.session_button(link, cx).flex_1());
                 r = if links.saved.is_empty() {
-                    r.child(self.muted("自动").flex_none()).child(
-                        self.btn(format!("session-accept:{id}"), "固定", false, cx)
+                    r.child(self.muted(tr("自动")).flex_none()).child(
+                        self.btn(format!("session-accept:{id}"), tr("固定"), false, cx)
                             .flex_none(),
                     )
                 } else if i == 0 {
-                    r.child(self.muted("主要").flex_none())
+                    r.child(self.muted(tr("主要")).flex_none())
                 } else {
                     r.child(
-                        self.btn(format!("session-primary:{id}"), "设为主要", false, cx)
+                        self.btn(format!("session-primary:{id}"), tr("设为主要"), false, cx)
                             .flex_none(),
                     )
                 };
                 page = page
                     .child(
                         r.child(
-                            self.btn(format!("form:session-name:{id}"), "改名", false, cx)
+                            self.btn(format!("form:session-name:{id}"), tr("改名"), false, cx)
                                 .flex_none(),
                         )
                         .child(
-                            self.btn(format!("session-unlink:{id}"), "解除", false, cx)
+                            self.btn(format!("session-unlink:{id}"), tr("解除"), false, cx)
                                 .flex_none(),
                         ),
                     )
@@ -441,7 +444,7 @@ impl Grove {
                 continue;
             }
             if candidates == 0 {
-                page = page.child(self.sub("匹配当前工作树的会话"));
+                page = page.child(self.sub(tr("匹配当前工作树的会话")));
             }
             candidates += 1;
             let detail = format!(
@@ -457,9 +460,9 @@ impl Grove {
                 m.link.uuid()
             );
             let label = if links.ignored.contains(id) {
-                "重新关联"
+                tr("重新关联")
             } else {
-                "关联"
+                tr("关联")
             };
             page = page
                 .child(
@@ -488,18 +491,19 @@ impl Grove {
                 .child(self.line());
         }
         let status = if self.sessions.loading {
-            "正在查找本地会话…"
+            tr("正在查找本地会话…")
         } else if !self.sessions.unavailable.is_empty() {
-            return page.child(self.hint(format!(
+            return page.child(self.hint(tr_format!(
                 "{} 索引不可用，仍可手动关联。",
+                "{} index unavailable. You can still link manually.",
                 self.sessions.unavailable.join("、")
             )));
         } else if !self.prefs.discover_sessions {
-            "自动发现已关闭，仍可手动关联。"
+            tr("自动发现已关闭，仍可手动关联。")
         } else if self.sessions.found.is_empty() {
-            "未匹配到本地会话，可手动关联会话 ID。"
+            tr("未匹配到本地会话，可手动关联会话 ID。")
         } else {
-            "按工作树根目录匹配。解除只影响 Grove，保留原始会话。"
+            tr("按工作树根目录匹配。解除只影响 Grove，保留原始会话。")
         };
         page.child(self.hint(status))
     }

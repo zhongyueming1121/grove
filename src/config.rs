@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::{launcher::CommandSpec, model::Tree, theme::Theme};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension};
@@ -42,14 +43,14 @@ impl TaskInfo {
         self.phase == WAITING
     }
     pub fn status(&self) -> &'static str {
-        PHASES[self.phase_index()]
+        tr(PHASES[self.phase_index()])
     }
     pub(crate) fn search_text(&self) -> String {
         format!(
             "{} {} {} {} {}",
             self.status(),
             if self.pending_acceptance {
-                "待验收"
+                tr("待验收")
             } else {
                 ""
             },
@@ -102,6 +103,7 @@ pub const LANGS: [&str; 9] = [
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub language: crate::i18n::Language,
     pub roots: Vec<Root>,
     pub group: usize,
     pub task_view: bool,
@@ -147,6 +149,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Default::default(),
             roots: vec![],
             group: 0,
             task_view: true,
@@ -230,6 +233,7 @@ impl Settings {
         self.info = self.info.clamp(238., 620.);
     }
     pub fn reset_general(&mut self) {
+        self.language = Default::default();
         self.task_view = true;
         self.group = 0;
         self.task_tab = false;
@@ -299,7 +303,7 @@ impl Settings {
     pub fn add_extra(&mut self, path: &Path) -> Result<()> {
         let len = self.roots.len();
         self.add_root(path)?;
-        anyhow::ensure!(self.roots.len() > len, "目录已添加");
+        anyhow::ensure!(self.roots.len() > len, tr("目录已添加"));
         let mut primary = self.roots[..len].iter().filter(|r| !r.extra && !r.paused);
         let owner = primary
             .next()
@@ -311,20 +315,23 @@ impl Settings {
     }
     pub fn exclude(&mut self, path: &Path) -> Result<()> {
         let p = dunce::canonicalize(path)?;
-        anyhow::ensure!(p.is_dir() && p.parent().is_some(), "请选择要排除的子目录");
+        anyhow::ensure!(
+            p.is_dir() && p.parent().is_some(),
+            tr("请选择要排除的子目录")
+        );
         anyhow::ensure!(
             !self.roots.iter().any(|r| r.path.starts_with(&p)),
-            "不能排除扫描根目录或其上级，请暂停对应目录"
+            tr("不能排除扫描根目录或其上级，请暂停对应目录")
         );
         self.exclusions.insert(p);
         Ok(())
     }
     pub fn add_root(&mut self, path: &Path) -> Result<()> {
         let path = dunce::canonicalize(path)?;
-        anyhow::ensure!(path.is_dir(), "请选择目录");
+        anyhow::ensure!(path.is_dir(), tr("请选择目录"));
         anyhow::ensure!(
             !self.exclusions.iter().any(|x| path.starts_with(x)),
-            "此目录已排除，请先取消排除"
+            tr("此目录已排除，请先取消排除")
         );
         if !self.roots.iter().any(|r| r.path == path) {
             self.roots.push(Root::new(path))
@@ -346,7 +353,8 @@ pub fn data_dir() -> PathBuf {
 }
 pub fn home_dir() -> PathBuf {
     PathBuf::from(
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).expect("需要用户目录"),
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .unwrap_or_else(|| panic!("{}", tr("需要用户目录"))),
     )
 }
 // Keep window geometry independent of the editable settings draft and scan cache.
@@ -400,7 +408,7 @@ impl Store {
             .query_row("SELECT value FROM config WHERE id=1", [], |r| r.get(0))
             .optional()?;
         let mut s: Settings = match row {
-            Some(v) => serde_json::from_str(&v).context("设置文件无法读取")?,
+            Some(v) => serde_json::from_str(&v).context(tr("设置文件无法读取"))?,
             None => Settings::default(),
         };
         s.normalize();

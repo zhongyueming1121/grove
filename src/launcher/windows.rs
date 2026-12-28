@@ -1,4 +1,5 @@
 use super::{spawn, valid_app};
+use crate::i18n::tr;
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::BTreeMap,
@@ -136,14 +137,14 @@ pub(super) fn launch_app(app: &str, target: &Path) -> Result<()> {
     } else {
         installed()
             .remove(app)
-            .context("未检测到此应用，请在设置中选择 .exe 文件")?
+            .context(tr("未检测到此应用，请在设置中选择 .exe 文件"))?
     };
-    ensure!(valid_app(&program), "应用已移动，请重新选择 .exe 文件");
+    ensure!(valid_app(&program), tr("应用已移动，请重新选择 .exe 文件"));
     spawn(&program, &[super::display(target)])
 }
 fn explorer(target: &Path, select: bool) -> Result<()> {
     let mut command = Command::new(
-        PathBuf::from(env::var_os("SystemRoot").context("缺少 Windows 系统目录")?)
+        PathBuf::from(env::var_os("SystemRoot").context(tr("缺少 Windows 系统目录"))?)
             .join("explorer.exe"),
     );
     if select {
@@ -152,7 +153,7 @@ fn explorer(target: &Path, select: bool) -> Result<()> {
     command
         .arg(target)
         .spawn()
-        .context("无法启动文件资源管理器")?;
+        .context(tr("无法启动文件资源管理器"))?;
     Ok(())
 }
 pub fn reveal(target: &Path) -> Result<()> {
@@ -165,7 +166,7 @@ pub fn open_folder(target: &Path) -> Result<()> {
     if target.is_dir() {
         return explorer(target, false);
     }
-    let name = target.to_str().context("打开目标无效")?;
+    let name = target.to_str().context(tr("打开目标无效"))?;
     ensure!(
         !name.contains('\0')
             && ((target.is_absolute()
@@ -173,7 +174,7 @@ pub fn open_folder(target: &Path) -> Result<()> {
                 && target.extension().is_some_and(|v| v == "md"))
                 || crate::sessions::deep_link(name).is_ok_and(|link| link == name)
                 || crate::resume::valid_web(name)),
-        "不支持的打开目标"
+        tr("不支持的打开目标")
     );
     let wide: Vec<_> = target.as_os_str().encode_wide().chain([0]).collect();
     // SAFETY: wide is NUL-terminated and alive for the entire call. No command-line options.
@@ -187,6 +188,9 @@ pub fn open_folder(target: &Path) -> Result<()> {
             SW_SHOWNORMAL,
         )
     };
-    ensure!(result as isize > 32, "无法打开，请检查默认应用或协议关联");
+    ensure!(
+        result as isize > 32,
+        tr("无法打开，请检查默认应用或协议关联")
+    );
     Ok(())
 }

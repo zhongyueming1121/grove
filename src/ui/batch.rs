@@ -7,7 +7,7 @@ impl Grove {
     pub(super) fn batch_action(&mut self, op: &str, n: usize, w: &mut Window, cx: &mut Cx) {
         if op == "batch-start" {
             if self.filter.scope == HISTORY || self.trees.iter().all(|t| t.unverified) {
-                self.toast("正在核实工作树，请稍后选择", cx);
+                self.toast(tr("正在核实工作树，请稍后选择"), cx);
                 return;
             }
             self.maintenance.reset();
@@ -44,7 +44,7 @@ impl Grove {
             }
             "batch-recommend" => {
                 if self.scan.is_some() {
-                    self.toast("仍有工作树尚未核实，扫描完成后可用推荐删除", cx);
+                    self.toast(tr("仍有工作树尚未核实，扫描完成后可用推荐删除"), cx);
                     return;
                 }
                 b.select(true);
@@ -53,7 +53,7 @@ impl Grove {
                     self.batch_scroll
                         .scroll_to_item(first, ScrollStrategy::Nearest);
                 } else {
-                    self.toast("当前列表没有符合推荐条件的项目", cx);
+                    self.toast(tr("当前列表没有符合推荐条件的项目"), cx);
                 }
             }
             "batch-review" if !b.picked.is_empty() => self.maintain(true, w, cx),
@@ -65,26 +65,41 @@ impl Grove {
         let p = self.pal;
         let width = self.layout.width - self.layout.left;
         let compact = width < 620.;
-        let kind = if b.tasks { "任务" } else { "工作树" };
+        let kind = if b.tasks {
+            tr("任务")
+        } else {
+            tr("工作树")
+        };
         let total = b.items.iter().filter(|c| c.selectable).count();
         let recommendations = b.items.iter().filter(|c| c.recommended).count();
         let selected = b.picked.len();
         let count = b.indices().count();
         let desc = if b.tasks {
-            format!("已选 {selected} 个任务 · {count} 棵工作树")
+            tr_format!(
+                "已选 {selected} 个任务 · {count} 棵工作树",
+                "Selected {selected} tasks · {count} worktrees"
+            )
         } else {
-            format!("已选 {count} 棵工作树")
+            tr_format!("已选 {count} 棵工作树", "Selected {count} worktrees")
         };
         let current = match b.latest.len() {
-            0 => "迭代未知，不自动勾选".to_string(),
-            1 => format!("排除最新迭代 {}", b.latest.first().unwrap()),
-            _ => "按工作区排除各自最新迭代".into(),
+            0 => tr("迭代未知，不自动勾选").to_string(),
+            1 => tr_format!(
+                "排除最新迭代 {}",
+                "Excludes latest iteration {}",
+                b.latest.first().unwrap()
+            ),
+            _ => tr("按工作区排除各自最新迭代").into(),
         };
         let note = if compact {
-            format!("超过 1 个月未提交 · {current}")
+            tr_format!(
+                "超过 1 个月未提交 · {current}",
+                "No commits in a month · {current}"
+            )
         } else {
-            format!(
+            tr_format!(
                 "上次提交早于 {}（1 个月前） · {current}",
+                "Last commit before {} (one month ago) · {current}",
                 stamp(b.before, "%Y-%m-%d %H:%M")
             )
         };
@@ -100,15 +115,18 @@ impl Grove {
                     .h(self.unit(40.))
                     .flex_none()
                     .gap(self.unit(7.))
-                    .child(text(format!("批量删除{kind}")).font_weight(FontWeight::SEMIBOLD))
+                    .child(
+                        text(tr_format!("批量删除{kind}", "Bulk delete · {kind}"))
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
                     .child(self.muted(b.items.len().to_string()))
                     .child(flex())
                     .child(self.btn(
                         "batch-all",
                         if selected > 0 && selected == total {
-                            "取消全选"
+                            tr("取消全选")
                         } else {
-                            "全选"
+                            tr("全选")
                         },
                         false,
                         cx,
@@ -116,7 +134,10 @@ impl Grove {
                     .child(
                         self.btn(
                             "batch-recommend",
-                            format!("推荐删除  {recommendations}"),
+                            tr_format!(
+                                "推荐删除  {recommendations}",
+                                "Suggested  {recommendations}"
+                            ),
                             false,
                             cx,
                         )
@@ -142,21 +163,23 @@ impl Grove {
                     .pl(self.unit(38.))
                     .pr(self.unit(13.))
                     .child(
-                        self.muted("迭代")
+                        self.muted(tr("迭代"))
                             .w(self.unit(if compact { 74. } else { 100. })),
                     )
                     .child(self.muted(if b.tasks {
-                        "任务 / 工作树数"
+                        tr("任务 / 工作树数")
                     } else {
-                        "工作树 / 分支"
+                        tr("工作树 / 分支")
                     }))
                     .child(flex())
                     .when(!b.tasks && !compact, |d| {
-                        d.child(self.muted("仓库").w(self.unit(160.)))
+                        d.child(self.muted(tr("仓库")).w(self.unit(160.)))
                     })
-                    .when(!compact, |d| d.child(self.muted("建议").w(self.unit(60.))))
+                    .when(!compact, |d| {
+                        d.child(self.muted(tr("建议")).w(self.unit(60.)))
+                    })
                     .child(
-                        self.muted("最近提交")
+                        self.muted(tr("最近提交"))
                             .when(!compact, |d| d.w(self.unit(115.)).text_right()),
                     ),
             );
@@ -166,7 +189,7 @@ impl Grove {
                     .flex_1()
                     .items_center()
                     .justify_center()
-                    .child(self.muted("当前筛选没有匹配项")),
+                    .child(self.muted(tr("当前筛选没有匹配项"))),
             );
         } else {
             list = list.child(
@@ -200,14 +223,14 @@ impl Grove {
                         .aria_label(desc)
                         .test_support(),
                 )
-                .child(self.btn("batch-exit", "取消", false, cx))
+                .child(self.btn("batch-exit", tr("取消"), false, cx))
                 .child(
                     self.btn(
                         "batch-review",
                         if self.scan.is_some() {
-                            "正在核实…"
+                            tr("正在核实…")
                         } else {
-                            "检查所选…"
+                            tr("检查所选…")
                         },
                         true,
                         cx,
@@ -225,7 +248,12 @@ impl Grove {
         let p = self.pal;
         let checked = b.picked.contains(&c.key);
         let label = if b.tasks {
-            format!("{} · {} 棵工作树", c.name, c.members.len())
+            tr_format!(
+                "{} · {} 棵工作树",
+                "{} · {} worktrees",
+                c.name,
+                c.members.len()
+            )
         } else {
             format!("{} · {} · {}", c.name, tree.revision(), tree.id())
         };
@@ -249,7 +277,7 @@ impl Grove {
             &c.version
         };
         let extra = if b.tasks {
-            format!("{} 棵", c.members.len())
+            tr_format!("{} 棵", "{} total", c.members.len())
         } else if tree.tag.valid().is_none() {
             String::new()
         } else {
@@ -261,11 +289,11 @@ impl Grove {
                 .aria_label(format!(
                     "{} · {label}",
                     if checked {
-                        "已选"
+                        tr("已选")
                     } else if !c.selectable {
-                        "受保护"
+                        tr("受保护")
                     } else {
-                        "未选"
+                        tr("未选")
                     }
                 ))
                 .h(self.unit(self.layout.row + 6.))
@@ -315,9 +343,9 @@ impl Grove {
                 .when(!compact, |d| {
                     d.child(
                         self.muted(if c.recommended {
-                            "推荐"
+                            tr("推荐")
                         } else if !c.selectable {
-                            "保留"
+                            tr("保留")
                         } else {
                             ""
                         })

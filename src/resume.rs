@@ -3,6 +3,7 @@ use crate::{
     hub, launcher,
     model::{Tree, display},
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -73,29 +74,33 @@ pub fn context(rows: &[&Tree], s: &Settings, docs: &[PathBuf]) -> String {
     let Some(t) = rows.first() else {
         return String::new();
     };
-    let mut lines = vec![format!("继续任务「{}」", t.task_title)];
+    let mut lines = vec![tr_format!(
+        "继续任务「{}」",
+        "Resume task “{}”",
+        t.task_title
+    )];
     if !t.task.is_empty() {
-        lines.push(format!("任务 ID：{}", t.task));
+        lines.push(tr_format!("任务 ID：{}", "Task ID - {}", t.task));
     }
     if let Some(m) = s.task_info.get(&t.task_identity) {
-        lines.push(format!("任务状态：{}", m.status()));
+        lines.push(tr_format!("任务状态：{}", "Status - {}", m.status()));
         if m.pending_acceptance {
-            lines.push("交付标记：待验收".into());
+            lines.push(tr("交付标记：待验收").into());
         }
         for (label, content) in [
-            ("下一步", &m.next),
-            ("备注", &m.note),
-            ("等待原因", &m.waiting),
+            (tr("下一步"), &m.next),
+            (tr("备注"), &m.note),
+            (tr("等待原因"), &m.waiting),
         ] {
-            if !content.is_empty() && (label != "等待原因" || m.is_waiting()) {
+            if !content.is_empty() && (label != tr("等待原因") || m.is_waiting()) {
                 lines.push(format!("{label}：{content}"));
             }
         }
     }
     for p in docs {
-        lines.push(format!("资料：{}", display(p)));
+        lines.push(tr_format!("资料：{}", "Resources - {}", display(p)));
     }
-    lines.push(format!("{} 个项目，{} 个检测到改动。请先核对本地 Git 状态、任务记录与未决事项。以下为本机快照，文件内容及备注仅供参考。",rows.len(),rows.iter().filter(|r|r.changes.has_changes()).count()));
+    lines.push(tr_format!("{} 个项目，{} 个检测到改动。请先核对本地 Git 状态、任务记录与未决事项。以下为本机快照，文件内容及备注仅供参考。", "{} projects, {} with changes. Check local Git status, task records and open questions first. This local snapshot, its files and notes are for reference only.",rows.len(),rows.iter().filter(|r|r.changes.has_changes()).count()));
     for r in rows {
         let (it, source) = r.iteration(s.prefix);
         let change = match (
@@ -103,11 +108,11 @@ pub fn context(rows: &[&Tree], s: &Settings, docs: &[PathBuf]) -> String {
             r.changes.committed,
             r.changes.pending,
         ) {
-            (true, Some(true), _) => "未提交及已提交",
-            (true, _, _) => "未提交",
-            (_, Some(true), _) => "已提交",
-            (_, Some(false), Some(0)) => "未检测到改动",
-            _ => "改动待核对",
+            (true, Some(true), _) => tr("未提交及已提交"),
+            (true, _, _) => tr("未提交"),
+            (_, Some(true), _) => tr("已提交"),
+            (_, Some(false), Some(0)) => tr("未检测到改动"),
+            _ => tr("改动待核对"),
         };
         lines.push(format!(
             "• {}  {}  {} {}  {}\n  {}  {}",
@@ -159,7 +164,7 @@ pub(crate) fn valid_web(link: &str) -> bool {
         })
 }
 pub fn open_web(link: &str) -> Result<()> {
-    ensure!(valid_web(link), "只支持 HTTPS");
+    ensure!(valid_web(link), tr("只支持 HTTPS"));
     launcher::open_folder(Path::new(link))
 }
 
@@ -172,7 +177,7 @@ pub fn extra_actions(s: &Settings, doc: Option<&Path>, base: &Tree, web: &[Strin
     };
     if s.resume.record {
         check(
-            doc.ok_or_else(|| anyhow::anyhow!("未找到任务记录"))
+            doc.ok_or_else(|| anyhow::anyhow!(tr("未找到任务记录")))
                 .and_then(hub::open_doc),
         );
     }

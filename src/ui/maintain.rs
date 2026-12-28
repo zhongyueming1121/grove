@@ -58,13 +58,18 @@ impl Maintenance {
     }
     fn summary(&self) -> String {
         let bytes = self.selected.iter().map(|&i| self.rows[i].bytes).sum();
-        format!("已选 {} 棵 · 预计释放 {}", self.selected.len(), size(bytes))
+        tr_format!(
+            "已选 {} 棵 · 预计释放 {}",
+            "{} selected · Estimated savings {}",
+            self.selected.len(),
+            size(bytes)
+        )
     }
 }
 impl Grove {
     pub(super) fn maintain(&mut self, remote: bool, w: &mut Window, cx: &mut Cx) {
         if self.scan.is_some() {
-            self.toast("扫描完成后可检查工作树", cx);
+            self.toast(tr("扫描完成后可检查工作树"), cx);
             return;
         }
         let members = if let Some(b) = &self.batch {
@@ -97,9 +102,13 @@ impl Grove {
         m.batch = self.batch.is_some();
         m.title = if let Some(b) = &self.batch {
             if b.tasks {
-                format!("批量删除 · {} 个任务", b.picked.len())
+                tr_format!(
+                    "批量删除 · {} 个任务",
+                    "Bulk delete · {} tasks",
+                    b.picked.len()
+                )
             } else {
-                "批量删除工作树".to_owned()
+                tr("批量删除工作树").to_owned()
             }
         } else {
             first.task_title.clone()
@@ -305,19 +314,19 @@ impl Grove {
         let total = m.rows.iter().map(|r| r.bytes).sum();
         body = body
             .child(self.sub(if m.checking {
-                "正在统计…".into()
+                tr("正在统计…").into()
             } else {
-                format!("文件大小合计  {}", size(total))
+                tr_format!("文件大小合计  {}", "Total file size  {}", size(total))
             }))
-            .child(
-                self.hint("按文件大小估算，排除 Git 管理目录与嵌套仓库。清理前会只读核对 origin。"),
-            )
+            .child(self.hint(tr(
+                "按文件大小估算，排除 Git 管理目录与嵌套仓库。清理前会只读核对 origin。",
+            )))
             .child(
                 row()
                     .flex_none()
                     .gap(self.unit(4.))
-                    .child(self.btn("disk", "重新统计", false, cx))
-                    .child(self.btn("audit-clean", "清理工作树…", false, cx)),
+                    .child(self.btn("disk", tr("重新统计"), false, cx))
+                    .child(self.btn("audit-clean", tr("清理工作树…"), false, cx)),
             );
         for a in &m.rows {
             body = body
@@ -343,15 +352,17 @@ impl Grove {
                 .child(m.title.clone()),
         );
         if m.checking {
-            return page.child(self.hint(format!(
+            return page.child(self.hint(tr_format!(
                 "正在检查本地文件并只读核对 origin，还剩 {} 棵…",
+                "Checking files and reading origin. {} left…",
                 m.total
             )));
         }
         if m.step == Step::Done {
             let succeeded = m.report.iter().filter(|r| r.error.is_none()).count();
-            let message = format!(
+            let message = tr_format!(
                 "已清理 {succeeded} 棵 · 未移除 {} 棵 · 未选择 {} 棵",
+                "Removed {succeeded} · Kept {} · Not selected {}",
                 m.report.len() - succeeded,
                 m.total - m.report.len()
             );
@@ -369,9 +380,9 @@ impl Grove {
                     .child(self.line())
                     .child(row().child(text(repo)).child(flex()).child(self.muted(
                         if error.is_some() {
-                            "未移除"
+                            tr("未移除")
                         } else {
-                            "已清理"
+                            tr("已清理")
                         },
                     )))
                     .child(self.hint(path).my_0());
@@ -386,21 +397,23 @@ impl Grove {
             let count = m.eligible().len();
             let total = m.rows.iter().map(|a| a.bytes).sum();
             page = page
-                .child(self.muted(format!(
+                .child(self.muted(tr_format!(
                     "{} 棵工作树 · 合计 {}{}",
+                    "{} worktrees · Total {}{}",
                     m.total,
                     size(total),
                     if self.batch.as_ref().is_some_and(|b| !b.tasks) {
                         ""
                     } else {
-                        " · 包含所选任务中筛选隐藏的项目"
+                        tr(" · 包含所选任务中筛选隐藏的项目")
                     }
                 )))
                 .child(
                     row()
                         .gap(self.unit(8.))
-                        .child(text(format!(
+                        .child(text(tr_format!(
                             "可清理 {count} 棵 · 受保护 {} 棵",
+                            "Eligible {count} · Protected {}",
                             m.total - count
                         )))
                         .child(flex())
@@ -409,9 +422,9 @@ impl Grove {
                                 self.btn(
                                     "cleanup-all",
                                     if count == m.selected.len() {
-                                        "取消全选"
+                                        tr("取消全选")
                                     } else {
-                                        "全选可清理项"
+                                        tr("全选可清理项")
                                     },
                                     false,
                                     cx,
@@ -419,16 +432,25 @@ impl Grove {
                                 .text_color(rgb(p[5])),
                             )
                         })
-                        .child(self.btn("cleanup-recheck", "重新检查", false, cx)),
+                        .child(self.btn("cleanup-recheck", tr("重新检查"), false, cx)),
                 );
         } else {
             let title = if m.removing() {
-                format!("正在逐棵复查并移除 · {} / {}", m.current, m.selected.len())
+                tr_format!(
+                    "正在逐棵复查并移除 · {} / {}",
+                    "Rechecking and removing · {} / {}",
+                    m.current,
+                    m.selected.len()
+                )
             } else {
-                format!("确认永久移除以下 {} 棵工作树？", m.selected.len())
+                tr_format!(
+                    "确认永久移除以下 {} 棵工作树？",
+                    "Permanently remove these {} worktrees?",
+                    m.selected.len()
+                )
             };
             page = page.child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                .child(self.hint("将删除列出的目录和各自的 worktree-label.json，无法从 Grove 恢复。保留本地分支、主仓、远端和任务记录。复查未通过的工作树将跳过。"));
+                .child(self.hint(tr("将删除列出的目录和各自的 worktree-label.json，无法从 Grove 恢复。保留本地分支、主仓、远端和任务记录。复查未通过的工作树将跳过。")));
         }
         for (i, a) in m.rows.iter().enumerate() {
             if !choosing && !m.selected.contains(&i) {
@@ -446,13 +468,13 @@ impl Grove {
                 head = head.child(icon("lock", p[3], self.layout.z));
             }
             let status = if !a.eligible() {
-                "保留".into()
+                tr("保留").into()
             } else if a.tree.branch.is_empty() {
-                "分离 HEAD · 已核实提交".into()
+                tr("分离 HEAD · 已核实提交").into()
             } else if a.tree.changes.committed == Some(false) {
-                "本次未提交代码".into()
+                tr("本次未提交代码").into()
             } else {
-                "已合入".to_owned()
+                tr("已合入").to_owned()
             };
             head = head
                 .child(
@@ -516,7 +538,7 @@ impl Grove {
                 item.child(row().child(line).child(flex()).child(self.sym(
                     &format!("cleanup-reveal:{i}"),
                     "folder-open",
-                    launcher::REVEAL,
+                    tr(launcher::REVEAL),
                     cx,
                 )))
             } else {
@@ -526,9 +548,9 @@ impl Grove {
         }
         if choosing {
             page = page.child(
-                self.hint(
+                self.hint(tr(
                     "只读核对 origin，目标分支可在「交付检查」中调整。预计释放量按文件大小估算。",
-                )
+                ))
                 .mb_0(),
             );
         }
@@ -544,16 +566,16 @@ impl Grove {
             .gap(self.unit(8.))
             .bg(rgb(self.pal[0]));
         if m.step == Step::Done {
-            footer = footer.child(self.muted("本地分支和任务记录已保留").flex_1());
+            footer = footer.child(self.muted(tr("本地分支和任务记录已保留")).flex_1());
             if !m.batch && self.scan.is_none() && !self.active_task.is_empty() {
-                footer = footer.child(self.btn("cleanup-recheck", "重新检查", false, cx));
+                footer = footer.child(self.btn("cleanup-recheck", tr("重新检查"), false, cx));
             }
-            return footer.child(self.btn("cleanup-close", "完成", true, cx));
+            return footer.child(self.btn("cleanup-close", tr("完成"), true, cx));
         }
         if m.checking {
             return footer
                 .child(flex())
-                .child(self.btn("cleanup-close", "取消", false, cx));
+                .child(self.btn("cleanup-close", tr("取消"), false, cx));
         }
         let summary = m.summary();
         footer = footer.child(
@@ -565,10 +587,10 @@ impl Grove {
         );
         match m.step {
             Step::Choose => footer
-                .child(self.btn("cleanup-close", "取消", false, cx))
+                .child(self.btn("cleanup-close", tr("取消"), false, cx))
                 .when(!m.selected.is_empty(), |d| {
                     d.child(
-                        self.btn("cleanup-review", "移除所选…", true, cx)
+                        self.btn("cleanup-review", tr("移除所选…"), true, cx)
                             .px(self.unit(13.)),
                     )
                 }),
@@ -576,7 +598,7 @@ impl Grove {
                 .child(
                     self.btn(
                         "cleanup-confirm",
-                        format!("确认移除 {} 棵", m.selected.len()),
+                        tr_format!("确认移除 {} 棵", "Remove {} now", m.selected.len()),
                         true,
                         cx,
                     )
@@ -584,15 +606,15 @@ impl Grove {
                     .text_color(rgb(0xffffff))
                     .px(self.unit(12.)),
                 )
-                .child(self.btn("cleanup-back", "返回修改", false, cx))
-                .child(self.btn("cleanup-close", "取消", false, cx)),
+                .child(self.btn("cleanup-back", tr("返回修改"), false, cx))
+                .child(self.btn("cleanup-close", tr("取消"), false, cx)),
             Step::Removing if m.cancel.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)) => {
-                footer.child(self.muted("当前项完成后停止"))
+                footer.child(self.muted(tr("当前项完成后停止")))
             }
             Step::Removing if m.current < m.selected.len() => {
-                footer.child(self.btn("cleanup-stop", "停止后续清理", false, cx))
+                footer.child(self.btn("cleanup-stop", tr("停止后续清理"), false, cx))
             }
-            Step::Removing => footer.child(self.muted("正在清理，请稍候…")),
+            Step::Removing => footer.child(self.muted(tr("正在清理，请稍候…"))),
             Step::Done => unreachable!(),
         }
     }
@@ -607,12 +629,12 @@ impl Grove {
             .cloned()
             .unwrap_or_default();
         let mut body=col().id("history-panel").track_scroll(&self.info_scroll).overflow_y_scroll().flex_1().min_h_0().p(self.unit(12.)).gap(self.unit(5.))
-          .child(self.sub("历史任务"))
+          .child(self.sub(tr("历史任务")))
           .child(div().font_weight(FontWeight::SEMIBOLD).child(h.title.clone()))
           .child(self.hint(m.status()))
-          .child(self.hint("本次扫描未找到任务工作树。以下是历史记录，无法恢复文件。重新识别到同一任务后将自动沿用备注和状态。"));
+          .child(self.hint(tr("本次扫描未找到任务工作树。以下是历史记录，无法恢复文件。重新识别到同一任务后将自动沿用备注和状态。")));
         body = self.session_summary(body, cx);
-        for (i, title) in [(0, "下一步"), (1, "备注"), (2, "等待原因")] {
+        for (i, title) in [(0, tr("下一步")), (1, tr("备注")), (2, tr("等待原因"))] {
             if i == 2 && m.waiting.is_empty() {
                 continue;
             }
@@ -622,12 +644,12 @@ impl Grove {
                     .child(Input::new(&self.task_inputs[i]).id(("memo", i)).small()),
             );
         }
-        body = body.child(self.sub("上次检出的项目"));
+        body = body.child(self.sub(tr("上次检出的项目")));
         for (path, title) in &h.members {
             body = body
                 .child(self.line())
                 .child(self.hint(if h.removed.contains(path) {
-                    format!("{title} · 已清理")
+                    tr_format!("{title} · 已清理", "{title} · Removed")
                 } else {
                     title.clone()
                 }))

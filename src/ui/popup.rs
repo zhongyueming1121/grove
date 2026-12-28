@@ -24,21 +24,21 @@ impl Grove {
         let Some(i) = self.selected else { return };
         let t = &self.trees[i];
         let entries = [
-            ("open", "打开工作树", "external-link"),
-            ("once", "仅本次使用…", "box"),
-            ("reveal", launcher::REVEAL, "folder"),
-            ("copy", "复制路径", "copy"),
-            ("copy-branch", "复制分支或提交", "git-branch"),
+            ("open", tr("打开工作树"), "external-link"),
+            ("once", tr("仅本次使用…"), "box"),
+            ("reveal", tr(launcher::REVEAL), "folder"),
+            ("copy", tr("复制路径"), "copy"),
+            ("copy-branch", tr("复制分支或提交"), "git-branch"),
             (
                 "same-task",
                 if self.task_origin.is_some() {
-                    "返回原列表"
+                    tr("返回原列表")
                 } else {
-                    "只看此任务"
+                    tr("只看此任务")
                 },
                 "list",
             ),
-            ("label", "查看标签文件", "tag"),
+            ("label", tr("查看标签文件"), "tag"),
         ]
         .into_iter()
         .map(|(id, title, icon)| Entry {
@@ -65,14 +65,14 @@ impl Grove {
     pub(super) fn select_option(
         &self,
         cmd: &'static str,
-        values: &'static [&'static str],
+        values: &[&str],
         selected: usize,
         cx: &Cx,
     ) -> Div {
         let choices = values
             .iter()
             .enumerate()
-            .map(|(i, label)| (format!("pref:{cmd}:{i}"), label.to_string()))
+            .map(|(i, label)| (format!("pref:{cmd}:{i}"), tr(label).to_string()))
             .collect();
         self.dropdown(
             cmd,

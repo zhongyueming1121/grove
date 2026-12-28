@@ -24,7 +24,7 @@ impl Grove {
         let mut add = |k: &str, v: &str, on: bool| items.push((k.to_owned(), v.to_owned(), on));
         match &self.panel {
             Panel::Menu("period") => {
-                for (k, v) in ["最近提交", "创建时间"].iter().enumerate() {
+                for (k, v) in [tr("最近提交"), tr("创建时间")].iter().enumerate() {
                     add(&format!("basis:{k}"), v, s.created == (k == 1))
                 }
                 for (k, p) in [Period::All, Period::Week, Period::Month, Period::Unknown]
@@ -35,24 +35,25 @@ impl Grove {
                 }
                 add(
                     "form:date",
-                    "自定义时间段…",
+                    tr("自定义时间段…"),
                     matches!(f.period, Period::Between(..)),
                 )
             }
             Panel::Menu("groups") if f.task_view() => {
-                add("iteration-groups:0", "平铺任务", !s.by_iteration);
-                add("iteration-groups:1", "按迭代分组", s.by_iteration);
-                add("only-changed", "只显示有改动的项目", f.changed_only);
-                add("expand-all", "展开全部", false);
-                add("collapse-all", "折叠全部", false);
+                add("iteration-groups:0", tr("平铺任务"), !s.by_iteration);
+                add("iteration-groups:1", tr("按迭代分组"), s.by_iteration);
+                add("only-changed", tr("只显示有改动的项目"), f.changed_only);
+                add("expand-all", tr("展开全部"), false);
+                add("collapse-all", tr("折叠全部"), false);
             }
             Panel::Menu("groups") => {
                 for (i, g) in GROUPS.iter().enumerate() {
-                    add(&format!("group:{i}"), g, s.group == i)
+                    add(&format!("group:{i}"), tr(g), s.group == i)
                 }
             }
             Panel::Menu("sort") => {
                 for (i, g) in SORTS.iter().enumerate() {
+                    let g = tr(g);
                     if f.task_view() && (1..=4).contains(&i) || !f.task_view() && i >= 7 {
                         continue;
                     }
@@ -73,18 +74,22 @@ impl Grove {
                 }
             }
             Panel::Menu("languages") => {
-                add("lang:", "全部语言", f.lang.is_empty());
+                add("lang:", tr("全部语言"), f.lang.is_empty());
                 for lang in self
                     .trees
                     .iter()
                     .map(|t| t.language(s))
                     .collect::<BTreeSet<_>>()
                 {
-                    add(&format!("lang:{lang}"), lang, f.lang == lang)
+                    add(
+                        &format!("lang:{lang}"),
+                        i18n::project_type(lang),
+                        f.lang == lang,
+                    )
                 }
             }
             Panel::Menu("iterations") => {
-                add("iteration:", "全部迭代", f.iteration.is_empty());
+                add("iteration:", tr("全部迭代"), f.iteration.is_empty());
                 for val in self
                     .trees
                     .iter()
@@ -96,7 +101,7 @@ impl Grove {
                 }
             }
             Panel::Menu("crumbs") => {
-                add("home", SCOPES[f.scope], false);
+                add("home", tr(SCOPES[f.scope]), false);
                 if let Some(i) = self.selected {
                     let t = &self.trees[i];
                     if !t.task_key().is_empty() {
@@ -107,9 +112,9 @@ impl Grove {
                 }
             }
             Panel::Apps(_) => {
-                add("browse-app", "浏览本地应用…", false);
+                add("browse-app", tr("浏览本地应用…"), false);
                 if self.draft.is_some() {
-                    add("use:", "恢复默认关联", false)
+                    add("use:", tr("恢复默认关联"), false)
                 }
                 let typed = self.field_values[0].trim();
                 let path = Path::new(typed);
@@ -118,7 +123,11 @@ impl Grove {
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case(launcher::APP_EXT))
                 {
-                    add("local-app", &format!("使用 {}", name(path)), false);
+                    add(
+                        "local-app",
+                        &tr_format!("使用 {}", "Use {}", name(path)),
+                        false,
+                    );
                 }
                 let query = typed.to_lowercase();
                 let choices = self
@@ -147,9 +156,9 @@ impl Grove {
                     .collect::<BTreeSet<_>>();
                 for name in choices
                     .into_iter()
-                    .filter(|a| a.to_lowercase().contains(&query))
+                    .filter(|a| i18n::app_name(a).to_lowercase().contains(&query))
                 {
-                    add(&format!("use:{name}"), name, false)
+                    add(&format!("use:{name}"), &i18n::app_name(name), false)
                 }
             }
             _ => (),
@@ -174,8 +183,8 @@ impl Grove {
                 .child(
                     text(format!(
                         "{}  ·  {}",
-                        t.language(cfg),
-                        name(Path::new(cfg.app(t)))
+                        i18n::project_type(t.language(cfg)),
+                        i18n::app_name(cfg.app(t))
                     ))
                     .text_size(self.unit(11.))
                     .max_w(self.unit(175.)),
@@ -187,30 +196,30 @@ impl Grove {
         let l = &self.layout;
         let (title, width): (&str, f32) = match &self.panel {
             Panel::None => ("", 0.),
-            Panel::Settings | Panel::Actions => unreachable!("专用面板"),
-            Panel::Quick => ("快速打开", 610.),
-            Panel::About => ("关于 Grove", 335.),
-            Panel::Help => ("Grove 帮助", 446.),
-            Panel::Label => ("标签文件", 550.),
-            Panel::Iteration => ("编辑迭代", 536.),
-            Panel::Cleanup => ("清理工作树", 594.),
-            Panel::Sessions => ("AI 会话", 576.),
-            Panel::Terminals => ("任务终端", 528.),
-            Panel::Form(k) if k == "session-link" => ("关联 AI 会话", 490.),
-            Panel::Form(k) if k.starts_with("session-name:") => ("会话显示名称", 430.),
-            Panel::Apps(_) => ("选择应用", 475.),
-            Panel::Errors => ("扫描与本地数据", 560.),
-            Panel::Form(_) => ("编辑", 490.),
-            Panel::Stale => ("旧标签 · 待复核", 440.),
-            Panel::Path => ("工作树路径", 480.),
+            Panel::Settings | Panel::Actions => unreachable!("{}", tr("专用面板")),
+            Panel::Quick => (tr("快速打开"), 610.),
+            Panel::About => (tr("关于 Grove"), 335.),
+            Panel::Help => (tr("Grove 帮助"), 446.),
+            Panel::Label => (tr("标签文件"), 550.),
+            Panel::Iteration => (tr("编辑迭代"), 536.),
+            Panel::Cleanup => (tr("清理工作树"), 594.),
+            Panel::Sessions => (tr("AI 会话"), 576.),
+            Panel::Terminals => (tr("任务终端"), 528.),
+            Panel::Form(k) if k == "session-link" => (tr("关联 AI 会话"), 490.),
+            Panel::Form(k) if k.starts_with("session-name:") => (tr("会话显示名称"), 430.),
+            Panel::Apps(_) => (tr("选择应用"), 475.),
+            Panel::Errors => (tr("扫描与本地数据"), 560.),
+            Panel::Form(_) => (tr("编辑"), 490.),
+            Panel::Stale => (tr("旧标签 · 待复核"), 440.),
+            Panel::Path => (tr("工作树路径"), 480.),
             Panel::Menu(k) => (
                 match *k {
-                    "period" => "时间依据与范围",
-                    "groups" => "展示方式",
-                    "iterations" => "迭代",
-                    "languages" => "语言",
-                    "sort" => "排序方式",
-                    _ => "导航层级",
+                    "period" => tr("时间依据与范围"),
+                    "groups" => tr("展示方式"),
+                    "iterations" => tr("迭代"),
+                    "languages" => tr("语言"),
+                    "sort" => tr("排序方式"),
+                    _ => tr("导航层级"),
                 },
                 275.,
             ),
@@ -235,7 +244,7 @@ impl Grove {
                     .child(text(title).font_weight(FontWeight::SEMIBOLD))
                     .child(flex())
                     .when(!self.maintenance.removing(), |d| {
-                        d.child(self.sym("cancel", "window-close", "关闭", cx))
+                        d.child(self.sym("cancel", "window-close", tr("关闭"), cx))
                     }),
             )
             .child(self.line());
@@ -245,8 +254,9 @@ impl Grove {
             .gap(self.unit(6.))
             .p(self.unit(14.));
         if matches!(self.panel, Panel::Apps(_)) {
-            main = main.child(self.muted(format!(
+            main = main.child(self.muted(tr_format!(
                 "搜索应用名称，或粘贴 .{} 的完整路径",
+                "Search apps or paste the full path to a .{}",
                 launcher::APP_EXT
             )));
         }
@@ -269,7 +279,7 @@ impl Grove {
                     .child(
                         self.btn(
                             "copy-version",
-                            format!("版本 {}   ⧉", env!("CARGO_PKG_VERSION")),
+                            tr_format!("版本 {}   ⧉", "Version {}   ⧉", env!("CARGO_PKG_VERSION")),
                             false,
                             cx,
                         )
@@ -280,9 +290,9 @@ impl Grove {
             }
             Panel::Help => {
                 for (action, label, hint) in [
-                    ("quick", "快速打开", "⌘K"),
-                    ("settings", "设置", "⌘,"),
-                    ("about", "关于 Grove", ""),
+                    ("quick", tr("快速打开"), "⌘K"),
+                    ("settings", tr("设置"), "⌘,"),
+                    ("about", tr("关于 Grove"), ""),
                 ] {
                     page = page.child(
                         self.btn(action, label, false, cx)
@@ -293,32 +303,36 @@ impl Grove {
                     )
                 }
                 page = page.child(self.line())
-                    .child(self.sub("键盘操作"))
+                    .child(self.sub(tr("键盘操作")))
                     .when(self.prefs.shortcuts, |d| d
-                        .child(shortcut("⌘F 搜索　 ⌘R 刷新　 ↑ ↓ 移动　 回车打开"))
-                        .child(shortcut("空格收藏任务　 Esc 返回　 ⌘[ 后退　 ⌘] 前进")))
+                        .child(shortcut(tr("⌘F 搜索　 ⌘R 刷新　 ↑ ↓ 移动　 回车打开")))
+                        .child(shortcut(tr("空格收藏任务　 Esc 返回　 ⌘[ 后退　 ⌘] 前进"))))
                     .when(!self.prefs.shortcuts, |d| d
-                        .child("↑ ↓ 移动　 回车打开　 Esc 返回")
-                        .child(self.muted("应用快捷键已关闭，可在「设置 → 键盘快捷键」中开启。")))
-                    .child(self.sub("我的任务"))
-                    .child("点标题查看任务详情，在顶部收藏或取消收藏。点箭头展开项目。选中任务按回车继续开发。可在任务设置中选择打开内容。")
-                    .child(self.sub("编辑迭代"))
-                    .child("点详情中的迭代或铅笔。任务默认选中全部可编辑成员，工作树默认只改当前项。保存只更新本地标签，清除指定后可回退到分支前缀。")
-                    .child(self.sub("交付检查与维护"))
-                    .child("在任务详情点「清理…」可查看整组工作树并只读核对 origin。勾选后确认移除，保留分支和任务记录。扫描不到的任务可在「历史任务」中查找。")
-                    .child(self.sub("本次改动"))
-                    .child("搜索「有改动」「未提交」或「已提交」，可用空格加上任务名。仅拉取或检出的仓库不计入。提交记录来自本机，切换分支或清理记录后可能不完整。")
-                    .child(self.sub("工作区与扫描"))
-                    .child("在设置中添加工作区。智能扫描可找到 Git 登记的目录外工作树。其他工具单独克隆的项目可添加到额外扫描目录。进入扫描详情核对来源。")
-                    .child(self.sub("关联多个 AI 工具"))
-                    .child("将额外目录归入同一工作区，为同一任务写入相同的 taskId 和 taskName。在 AI 标签设置中复制通用提示词。Grove 不读取会话内容。")
+                        .child(tr("↑ ↓ 移动　 回车打开　 Esc 返回"))
+                        .child(self.muted(tr("应用快捷键已关闭，可在「设置 → 键盘快捷键」中开启。"))))
+                    .child(self.sub(tr("我的任务")))
+                    .child(tr("点标题查看任务详情，在顶部收藏或取消收藏。点箭头展开项目。选中任务按回车继续开发。可在任务设置中选择打开内容。"))
+                    .child(self.sub(tr("编辑迭代")))
+                    .child(tr("点详情中的迭代或铅笔。任务默认选中全部可编辑成员，工作树默认只改当前项。保存只更新本地标签，清除指定后可回退到分支前缀。"))
+                    .child(self.sub(tr("交付检查与维护")))
+                    .child(tr("在任务详情点「清理…」可查看整组工作树并只读核对 origin。勾选后确认移除，保留分支和任务记录。扫描不到的任务可在「历史任务」中查找。"))
+                    .child(self.sub(tr("本次改动")))
+                    .child(tr("搜索「有改动」「未提交」或「已提交」，可用空格加上任务名。仅拉取或检出的仓库不计入。提交记录来自本机，切换分支或清理记录后可能不完整。"))
+                    .child(self.sub(tr("工作区与扫描")))
+                    .child(tr("在设置中添加工作区。智能扫描可找到 Git 登记的目录外工作树。其他工具单独克隆的项目可添加到额外扫描目录。进入扫描详情核对来源。"))
+                    .child(self.sub(tr("关联多个 AI 工具")))
+                    .child(tr("将额外目录归入同一工作区，为同一任务写入相同的 taskId 和 taskName。在 AI 标签设置中复制通用提示词。Grove 不读取会话内容。"))
             }
             Panel::Label => {
                 if let Some(i) = self.selected {
                     let t = &self.trees[i];
                     page = page
                         .child(text("worktree-label.json").font_weight(FontWeight::SEMIBOLD))
-                        .child(self.muted(format!("{} · 只读预览", t.tag.status())))
+                        .child(self.muted(tr_format!(
+                            "{} · 只读预览",
+                            "{} · Read-only preview",
+                            t.tag.status()
+                        )))
                         .child(
                             div()
                                 .text_size(self.unit(11.))
@@ -342,13 +356,16 @@ impl Grove {
             Panel::Terminals => page = self.terminal_page(page, cx),
             Panel::Form(kind) => page = self.form_page(page, kind, cx),
             Panel::Quick => {
-                let mut summary = vec![format!("{} 个工作树", self.quick.len())];
+                let mut summary = vec![tr_format!("{} 个工作树", "{} worktrees", self.quick.len())];
                 if self.filter.period != Period::All {
                     summary.push(self.filter.period.title().into());
                 }
-                for v in [&self.filter.iteration, &self.filter.lang] {
+                for v in [
+                    self.filter.iteration.as_str(),
+                    i18n::project_type(&self.filter.lang),
+                ] {
                     if !v.is_empty() {
-                        summary.push(v.clone());
+                        summary.push(v.to_owned());
                     }
                 }
                 main = main.child(
@@ -360,19 +377,19 @@ impl Grove {
                 if self.quick.is_empty() {
                     page = page.child(self.muted(
                         if self.scan.is_some() && searches_changes(&self.field_values[0]) {
-                            "正在检查工作树改动…"
+                            tr("正在检查工作树改动…")
                         } else {
-                            "没有匹配的工作树"
+                            tr("没有匹配的工作树")
                         },
                     ))
                 }
             }
             Panel::Errors => {
-                page = page.child(self.status.clone());
+                page = page.child(self.status.label());
                 for e in &self.errors {
                     page = page.child(e.clone())
                 }
-                page = page.child(self.btn("retry", "重新扫描", true, cx))
+                page = page.child(self.btn("retry", tr("重新扫描"), true, cx))
             }
             Panel::Stale => {
                 if let Some(i) = self.selected
@@ -383,16 +400,16 @@ impl Grove {
                         .child(old.purpose.clone())
                         .child(old.features.join(" · "))
                         .child(old.reference.clone())
-                        .child(self.btn("repair", "复制补标指令", false, cx))
+                        .child(self.btn("repair", tr("复制补标指令"), false, cx))
                 }
             }
             Panel::Path => {
                 if let Some(i) = self.selected {
                     page = page
                         .child(self.trees[i].id())
-                        .child(self.btn("copy", "复制路径", false, cx))
-                        .child(self.btn("reveal", launcher::REVEAL, false, cx))
-                        .child(self.btn("locate", "定位当前行", false, cx))
+                        .child(self.btn("copy", tr("复制路径"), false, cx))
+                        .child(self.btn("reveal", tr(launcher::REVEAL), false, cx))
+                        .child(self.btn("locate", tr("定位当前行"), false, cx))
                 }
             }
             _ => {
@@ -452,14 +469,16 @@ impl Grove {
                     .px(self.unit(14.))
                     .gap(self.unit(8.))
                     .when(label, |d| {
-                        d.child(self.btn("repair", "复制补标指令", false, cx))
+                        d.child(self.btn("repair", tr("复制补标指令"), false, cx))
                     })
                     .child(flex())
-                    .when(!label, |d| d.child(self.btn("escape", "取消", false, cx)))
+                    .when(!label, |d| {
+                        d.child(self.btn("escape", tr("取消"), false, cx))
+                    })
                     .child(
                         self.btn(
                             if label { "escape" } else { "apply" },
-                            if label { "完成" } else { "确定" },
+                            if label { tr("完成") } else { tr("确定") },
                             true,
                             cx,
                         )

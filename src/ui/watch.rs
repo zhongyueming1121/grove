@@ -63,8 +63,10 @@ impl Monitor {
                 let mut watcher = match result {
                     Ok(w) => w,
                     Err(err) => {
-                        queue.lock().unwrap().warning =
-                            Some(format!("监听不可用，定期核对 · {err}"));
+                        queue.lock().unwrap().warning = Some(tr_format!(
+                            "监听不可用，定期核对 · {err}",
+                            "Watcher unavailable. Checking periodically · {err}"
+                        ));
                         continue;
                     }
                 };
@@ -77,7 +79,7 @@ impl Monitor {
                 queue.lock().unwrap().warning = Some(if result.is_ok() {
                     String::new()
                 } else {
-                    "部分目录无法监听，定期核对".into()
+                    tr("部分目录无法监听，定期核对").into()
                 });
                 drop(active.replace(watcher));
             }
@@ -147,9 +149,10 @@ impl Grove {
         }
         let mut q = std::mem::take(&mut *self.monitor.pending.lock().unwrap());
         if let Some(warning) = q.warning {
-            self.errors.retain(|v| !v.starts_with("监听 · "));
+            self.errors.retain(|v| !watch_error(v));
             if !warning.is_empty() {
-                self.errors.push(format!("监听 · {warning}"));
+                self.errors
+                    .push(tr_format!("监听 · {warning}", "Watch · {warning}"));
             }
             cx.notify();
         }

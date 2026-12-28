@@ -11,10 +11,11 @@ use gpui_kit::{
 };
 use grove::{
     config::*,
+    i18n::{self, Language, tr},
     launcher,
     model::{AI_RULE, Tag, Tree, display, name},
     query::*,
-    scan, theme,
+    scan, theme, tr_format,
 };
 use std::{
     collections::BTreeSet,
@@ -61,10 +62,10 @@ fn shortcut(s: &str) -> String {
 }
 fn search_hint(enabled: bool) -> &'static str {
     match (cfg!(windows), enabled) {
-        (true, true) => "搜索工作树  Ctrl+F",
-        (true, false) => "搜索工作树",
-        (false, true) => "搜索任务名、迭代、分支或模块   ⌘F",
-        (false, false) => "搜索任务名、迭代、分支或模块",
+        (true, true) => tr("搜索工作树  Ctrl+F"),
+        (true, false) => tr("搜索工作树"),
+        (false, true) => tr("搜索任务名、迭代、分支或模块   ⌘F"),
+        (false, false) => tr("搜索任务名、迭代、分支或模块"),
     }
 }
 fn menu(cx: &mut App, enabled: bool) {
@@ -96,19 +97,22 @@ fn menu(cx: &mut App, enabled: bool) {
             map.add_bindings(others);
         }
     }
+    update_menu_titles(cx);
+}
+fn update_menu_titles(cx: &mut App) {
     cx.set_menus([
         Menu::new("Grove").items([
-            MenuItem::action("关于 Grove", ShowAbout),
+            MenuItem::action(tr("关于 Grove"), ShowAbout),
             MenuItem::separator(),
-            MenuItem::action("设置…", ShowSettings),
+            MenuItem::action(tr("设置…"), ShowSettings),
             MenuItem::separator(),
-            MenuItem::action("退出 Grove", QuitGrove),
+            MenuItem::action(tr("退出 Grove"), QuitGrove),
         ]),
-        Menu::new("工作树").items([
-            MenuItem::action("快速打开…", ShowQuick),
-            MenuItem::action("刷新", RefreshTrees),
+        Menu::new(tr("工作树")).items([
+            MenuItem::action(tr("快速打开…"), ShowQuick),
+            MenuItem::action(tr("刷新"), RefreshTrees),
         ]),
-        Menu::new("帮助").items([MenuItem::action("Grove 帮助", ShowHelp)]),
+        Menu::new(tr("帮助")).items([MenuItem::action(tr("Grove 帮助"), ShowHelp)]),
     ]);
 }
 type Cx<'a> = Context<'a, Grove>;
@@ -173,6 +177,44 @@ struct Location {
     origin: Option<Arc<Location>>,
 }
 
+// Progress is language-independent, including while a settings preview is open.
+#[derive(Copy, Clone)]
+enum ScanStatus {
+    Ready,
+    Empty,
+    Scanning,
+    Checking,
+    Changes(usize, usize),
+    Incomplete,
+    Updated,
+    Complete(usize),
+}
+
+impl ScanStatus {
+    fn label(self) -> String {
+        match self {
+            Self::Ready => tr("就绪").into(),
+            Self::Empty => tr("尚未添加目录").into(),
+            Self::Scanning => tr("正在扫描…").into(),
+            Self::Checking => tr("正在核对其余目录…").into(),
+            Self::Changes(done, total) => tr_format!(
+                "正在检查改动 · {done}/{total}",
+                "Checking changes · {done}/{total}"
+            ),
+            Self::Incomplete => tr("结果不完整 · 重试").into(),
+            Self::Updated => tr("增量更新完成").into(),
+            Self::Complete(count) => {
+                tr_format!("扫描完成 · {} 个目录", "Scanned {} folders", count)
+            }
+        }
+    }
+}
+fn scan_error(e: &str) -> bool {
+    e.starts_with("扫描 · ") || e.starts_with("Scan · ")
+}
+fn watch_error(e: &str) -> bool {
+    e.starts_with("监听 · ") || e.starts_with("Watch · ")
+}
 struct Grove {
     sessions: sessions::SessionUi,
     delivery: delivery::Delivery,
@@ -234,7 +276,7 @@ struct Grove {
     dark: bool,
     logo: Arc<Image>,
     errors: Vec<String>,
-    status: String,
+    status: ScanStatus,
     notice: String,
     serial: u64,
     scan: Option<Arc<AtomicBool>>,
@@ -418,10 +460,12 @@ impl Grove {
         };
         let focus = cx.focus_handle();
         focus.focus(w, cx);
+        prefs.language.activate();
+        gpui_kit::component::set_locale(prefs.language.locale());
         menu(cx, prefs.shortcuts);
         let search = cx.new(|cx| InputState::new(w, cx).placeholder(search_hint(prefs.shortcuts)));
-        let side_search = cx.new(|cx| InputState::new(w, cx).placeholder("筛选侧栏"));
-        let repo_search = cx.new(|cx| InputState::new(w, cx).placeholder("搜索项目"));
+        let side_search = cx.new(|cx| InputState::new(w, cx).placeholder(tr("筛选侧栏")));
+        let repo_search = cx.new(|cx| InputState::new(w, cx).placeholder(tr("搜索项目")));
         cx.subscribe(&repo_search, |v, _, event, cx| {
             if matches!(event, InputEvent::Change) {
                 v.settings_scroll.set_offset(Point::default());
@@ -592,7 +636,7 @@ impl Grove {
                 include_bytes!("../../assets/grove.png").to_vec(),
             )),
             errors,
-            status: "就绪".into(),
+            status: ScanStatus::Ready,
             notice: String::new(),
             serial: 0,
             scan: None,
@@ -623,6 +667,29 @@ impl Grove {
         Self::subscribe_updates(cx);
         this
     }
+    fn refresh_language(&mut self, w: &mut Window, cx: &mut Cx) {
+        let language = self.cfg().language;
+        if i18n::english() == (language == Language::English) {
+            return;
+        }
+        language.activate();
+        gpui_kit::component::set_locale(language.locale());
+        update_menu_titles(cx);
+        let shortcuts = self.prefs.shortcuts;
+        for (field, hint) in [
+            (&self.search, search_hint(shortcuts)),
+            (&self.side_search, tr("筛选侧栏")),
+            (&self.repo_search, tr("搜索项目")),
+        ]
+        .into_iter()
+        .chain(self.task_inputs.iter().zip(Self::task_hints()))
+        {
+            field.update(cx, |input, cx| input.set_placeholder(hint, w, cx));
+        }
+        self.invalidate_index();
+        self.rebuild(false);
+        cx.notify();
+    }
     fn cfg(&self) -> &Settings {
         self.draft.as_ref().unwrap_or(&self.prefs)
     }
@@ -634,7 +701,10 @@ impl Grove {
         if let Some(db) = &self.db
             && let Err(e) = db.save_main_window(self.main_window)
         {
-            self.errors.push(format!("保存主窗口大小失败 · {e}"));
+            self.errors.push(tr_format!(
+                "保存主窗口大小失败 · {e}",
+                "Cannot save window size · {e}"
+            ));
         }
     }
     fn invalidate_index(&mut self) {
@@ -650,10 +720,10 @@ impl Grove {
         if let Some(db) = &self.db {
             if let Err(e) = db.save(&self.prefs) {
                 self.errors.push(e.to_string());
-                self.notice = "保存失败，仅在当前窗口生效".into()
+                self.notice = tr("保存失败，仅在当前窗口生效").into()
             }
         } else {
-            self.notice = "设置不可写，仅在当前窗口生效".into()
+            self.notice = tr("设置不可写，仅在当前窗口生效").into()
         }
     }
     fn promote_visible(&self) {
@@ -741,9 +811,9 @@ impl Grove {
             .filter(|t| !t.unverified && !t.checking)
             .count();
         self.status = if done < total {
-            format!("正在检查改动 · {done}/{total}")
+            ScanStatus::Changes(done, total)
         } else {
-            "正在核对其余目录…".into()
+            ScanStatus::Checking
         };
         if inventory {
             self.invalidate_index();
@@ -793,7 +863,7 @@ impl Grove {
         self.monitor.configure(&s, &self.trees);
         self.rebuild(false);
         if s.roots.is_empty() {
-            self.status = "尚未添加目录".into();
+            self.status = ScanStatus::Empty;
             if let Some(db) = &mut self.db {
                 let _ = db.replace(&[]);
             }
@@ -801,7 +871,7 @@ impl Grove {
         }
         let flag = Arc::new(AtomicBool::new(false));
         self.scan = Some(flag.clone());
-        self.status = "正在扫描…".into();
+        self.status = ScanStatus::Scanning;
         let incremental = updates.is_some();
         if !incremental {
             self.monitor.full_scan();
@@ -885,16 +955,19 @@ impl Grove {
                     v.filter.repo.clear();
                     v.task_origin = None;
                 }
-                v.errors.retain(|e| !e.starts_with("扫描 · "));
-                v.errors
-                    .extend(report.errors.into_iter().map(|e| format!("扫描 · {e}")));
-                v.status = if report.stopped || v.errors.iter().any(|e| e.starts_with("扫描 · "))
-                {
-                    "结果不完整 · 重试".into()
+                v.errors.retain(|e| !scan_error(e));
+                v.errors.extend(
+                    report
+                        .errors
+                        .into_iter()
+                        .map(|e| tr_format!("扫描 · {e}", "Scan · {e}")),
+                );
+                v.status = if report.stopped || v.errors.iter().any(|e| scan_error(e)) {
+                    ScanStatus::Incomplete
                 } else if incremental {
-                    "增量更新完成".into()
+                    ScanStatus::Updated
                 } else {
-                    format!("扫描完成 · {} 个目录", report.visited)
+                    ScanStatus::Complete(report.visited)
                 };
                 v.rebuild(false);
                 if !v.active_task.is_empty() {
@@ -931,7 +1004,7 @@ impl Grove {
                     } else {
                         Panel::None
                     };
-                    v.toast("工作树已刷新，请重新选择目标", cx);
+                    v.toast(tr("工作树已刷新，请重新选择目标"), cx);
                 }
                 if let Some(db) = &mut v.db
                     && !report.stopped

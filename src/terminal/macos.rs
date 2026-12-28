@@ -1,4 +1,5 @@
 use super::*;
+use crate::i18n::tr;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::fs;
 
@@ -47,14 +48,14 @@ pub fn executable(tool: Tool) -> Option<PathBuf> {
     })
 }
 pub fn launch_command(exe: &Path, args: &[String]) -> Result<String> {
-    let target = exe.to_str().context("程序路径无效")?;
+    let target = exe.to_str().context(tr("程序路径无效"))?;
     let parent = exe
         .parent()
         .and_then(Path::to_str)
-        .context("程序路径无效")?;
+        .context(tr("程序路径无效"))?;
     ensure!(
         exe.is_absolute() && !target.chars().any(char::is_control) && !parent.contains(':'),
-        "程序路径无效"
+        tr("程序路径无效")
     );
     Ok(format!(
         "exec /usr/bin/env PATH={}:\"$PATH\" {} {}",
@@ -89,9 +90,15 @@ pub fn focus(root: &Path, tid: &str) -> Result<()> {
     ensure!(
         script(
             GHOSTTY,
-            &[root.to_str().context("路径无效")?, "", tid, "locate", ""]
+            &[
+                root.to_str().context(tr("路径无效"))?,
+                "",
+                tid,
+                "locate",
+                ""
+            ]
         )? == tid,
-        "标签页已关闭或已切换目录，请重新查找"
+        tr("标签页已关闭或已切换目录，请重新查找")
     );
     Ok(())
 }
@@ -113,7 +120,7 @@ fn script(source: &str, argv: &[&str]) -> Result<String> {
         .output()?;
     ensure!(
         result.status.success(),
-        "终端操作失败，请检查「隐私与安全性 → 自动化」授权及终端版本"
+        tr("终端操作失败，请检查「隐私与安全性 → 自动化」授权及终端版本")
     );
     Ok(String::from_utf8(result.stdout)?.trim().to_owned())
 }
@@ -143,7 +150,7 @@ pub(super) fn start(
     prefs: &Preferences,
     session: Option<Session<'_>>,
 ) -> Result<()> {
-    let path = root.to_str().context("路径无效")?;
+    let path = root.to_str().context(tr("路径无效"))?;
     let (key, cmd) = match session {
         Some((key, exe, args)) => (key, launch_command(exe, args)?),
         None => ("", String::new()),
@@ -155,7 +162,7 @@ pub(super) fn start(
                     .args(["-a", "Terminal", path])
                     .status()?
                     .success(),
-                "终端启动失败"
+                tr("终端启动失败")
             );
         } else {
             script(SYSTEM, &[path, &cmd])?;
@@ -164,7 +171,7 @@ pub(super) fn start(
     }
     ensure!(
         ghostty_installed(),
-        "未安装 Ghostty，请在「AI 与终端」选择系统终端"
+        tr("未安装 Ghostty，请在「AI 与终端」选择系统终端")
     );
     ghost_launch(&surfaces()?, path, title, prefs, (key, &cmd), |params| {
         script(GHOSTTY, params)
@@ -199,7 +206,7 @@ fn ghost_launch(
         String::new()
     };
     let tid = dispatch(&[path, cmd, old.as_deref().unwrap_or(""), mode, &label])?;
-    ensure!(!tid.is_empty(), "未获取 Ghostty 终端 ID");
+    ensure!(!tid.is_empty(), tr("未获取 Ghostty 终端 ID"));
     db.execute(
         "INSERT OR REPLACE INTO terminal_ids VALUES(?1,?2,?3)",
         (path, key, tid),

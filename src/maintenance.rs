@@ -5,6 +5,7 @@ use crate::{
     delivery, launcher,
     model::{Tag, Tree},
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::PathBuf, process::Stdio};
@@ -109,7 +110,7 @@ pub fn assess(t: &Tree, s: &Settings, target: &str, remote: bool) -> Assessment 
     };
     if t.unverified || launcher::validate(t, s).is_err() {
         a.complete = false;
-        a.reasons.push("需刷新工作树身份".into());
+        a.reasons.push(tr("需刷新工作树身份").into());
         return a;
     }
     let mut nested = false;
@@ -145,19 +146,19 @@ pub fn assess(t: &Tree, s: &Settings, target: &str, remote: bool) -> Assessment 
         }
     }
     if !a.complete {
-        a.reasons.push("部分文件不可读".into());
+        a.reasons.push(tr("部分文件不可读").into());
     }
     if nested {
-        a.reasons.push("包含子仓库，处理后请重新检查".into());
+        a.reasons.push(tr("包含子仓库，处理后请重新检查").into());
     }
     if t.main || t.git.parent() != Some(t.common.join("worktrees").as_path()) {
-        a.reasons.push("主工作树或独立克隆".into());
+        a.reasons.push(tr("主工作树或独立克隆").into());
     }
     if t.git.join("locked").try_exists().unwrap_or(true) {
-        a.reasons.push("工作树已锁定".into());
+        a.reasons.push(tr("工作树已锁定").into());
     }
     if s.roots.iter().any(|r| r.path.starts_with(&t.path)) {
-        a.reasons.push("包含扫描根目录".into());
+        a.reasons.push(tr("包含扫描根目录").into());
     }
     if a.reasons.is_empty() {
         match clean(t) {
@@ -178,29 +179,29 @@ fn clean(t: &Tree) -> Result<Option<Vec<u8>>> {
     let marker = t.path.join(".git");
     ensure!(
         repo.is_worktree() && marker.symlink_metadata()?.is_file(),
-        "工作树登记异常"
+        tr("工作树登记异常")
     );
     let backlink = std::fs::read_to_string(t.git.join("gitdir"))?;
     ensure!(
         dunce::canonicalize(t.git.join(backlink.trim_end_matches(['\r', '\n'])))? == marker,
-        "Git 登记指向其他位置"
+        tr("Git 登记指向其他位置")
     );
-    ensure!(!t.git.join("locked").try_exists()?, "工作树已锁定");
+    ensure!(!t.git.join("locked").try_exists()?, tr("工作树已锁定"));
     ensure!(
         repo.state() == git2::RepositoryState::Clean,
-        "仓库有未完成的操作"
+        tr("仓库有未完成的操作")
     );
     ensure!(
         repo.head()?.target() == Some(git2::Oid::from_str(&t.sha)?),
-        "当前提交有变化"
+        tr("当前提交有变化")
     );
-    ensure!(repo.submodules()?.is_empty(), "包含子模块");
+    ensure!(repo.submodules()?.is_empty(), tr("包含子模块"));
     ensure!(
         !repo.index()?.iter().any(
             |entry| entry.flags & git2::IndexEntryFlag::VALID.bits() != 0
                 || entry.flags_extended & git2::IndexEntryExtendedFlag::SKIP_WORKTREE.bits() != 0
         ),
-        "索引含跳过检查的文件"
+        tr("索引含跳过检查的文件")
     );
     let mut opts = git2::StatusOptions::new();
     opts.include_ignored(true)
@@ -210,22 +211,26 @@ fn clean(t: &Tree) -> Result<Option<Vec<u8>>> {
     let entries = repo.statuses(Some(&mut opts))?;
     if let Some(item) = entries.get(0) {
         let reason = if item.status().is_ignored() {
-            "有忽略文件"
+            tr("有忽略文件")
         } else if item.status().is_wt_new() {
-            "有未跟踪文件"
+            tr("有未跟踪文件")
         } else {
-            "有未提交修改"
+            tr("有未提交修改")
         };
-        let path = item.path().unwrap_or("本地文件");
+        let path = item.path().unwrap_or(tr("本地文件"));
         if entries.len() == 1 {
             anyhow::bail!("{reason} · {path}");
         }
-        anyhow::bail!("{reason} · {path} 等 {} 项", entries.len());
+        anyhow::bail!(tr_format!(
+            "{reason} · {path} 等 {} 项",
+            "{reason} · {path} and others ({} total)",
+            entries.len()
+        ));
     }
     let raw = match Tag::read_raw(&t.git) {
         Ok(bytes) => Some(bytes),
         Err(std::io::ErrorKind::NotFound) => None,
-        Err(_) => anyhow::bail!("无法核对工作树标签"),
+        Err(_) => anyhow::bail!(tr("无法核对工作树标签")),
     };
     let current = raw
         .as_deref()
@@ -236,21 +241,21 @@ fn clean(t: &Tree) -> Result<Option<Vec<u8>>> {
             )
         })
         .unwrap_or_default();
-    ensure!(current == t.tag, "工作树标签已变化，请刷新");
+    ensure!(current == t.tag, tr("工作树标签已变化，请刷新"));
     Ok(raw)
 }
 pub fn remove(review: &Assessment, s: &Settings) -> Result<()> {
-    ensure!(review.eligible(), "未通过清理检查");
+    ensure!(review.eligible(), tr("未通过清理检查"));
     let t = &review.tree;
-    ensure!(t.path == review.path, "工作树信息失效");
+    ensure!(t.path == review.path, tr("工作树信息失效"));
     let actual = assess(t, s, &review.target, true);
     ensure!(actual.eligible(), "{}", actual.reasons.join(" · "));
     ensure!(
         actual.bytes == review.bytes && actual.label == review.label,
-        "文件或标签已变化，请重新检查"
+        tr("文件或标签已变化，请重新检查")
     );
     launcher::validate(t, s)?;
-    ensure!(clean(t)? == review.label, "工作树标签已变化");
+    ensure!(clean(t)? == review.label, tr("工作树标签已变化"));
     let out = launcher::background_cli("git")?
         .current_dir(&t.common)
         .args(["worktree", "remove", "--"])
@@ -259,7 +264,7 @@ pub fn remove(review: &Assessment, s: &Settings) -> Result<()> {
         .output()?;
     ensure!(
         out.status.success() && !t.path.try_exists()?,
-        "Git 未移除工作树，请刷新检查"
+        tr("Git 未移除工作树，请刷新检查")
     );
     Ok(())
 }
@@ -277,9 +282,9 @@ pub fn remove_selected(
     rows.iter()
         .enumerate()
         .map(|(i, r)| {
-            ensure!(valid, "清理范围发生变化，请重新检查");
+            ensure!(valid, tr("清理范围发生变化，请重新检查"));
             stopped = stopped || !proceed(i);
-            ensure!(!stopped, "已停止后续清理");
+            ensure!(!stopped, tr("已停止后续清理"));
             remove(r, s)
         })
         .collect()

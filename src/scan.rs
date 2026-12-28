@@ -2,6 +2,7 @@ use crate::{
     config::Settings,
     model::{Tag, Tree, name},
 };
+use crate::{i18n::tr, tr_format};
 use anyhow::{Result, ensure};
 use git2::{Repository, RepositoryOpenFlags};
 use std::{
@@ -40,14 +41,14 @@ pub fn inspect(root: &Path) -> Result<Tree> {
             && repo
                 .workdir()
                 .is_some_and(|p| dunce::canonicalize(p).as_deref().ok() == Some(root)),
-        "工作树根目录无效"
+        tr("工作树根目录无效")
     );
     let git = dunce::canonicalize(repo.path())?;
     let meta = fs::metadata(&git)?;
     let common = dunce::canonicalize(repo.commondir())?;
     ensure!(
         common.to_str().is_some() && root.to_str().is_some(),
-        "路径不是有效的 Unicode 文本"
+        tr("路径不是有效的 Unicode 文本")
     );
     let primary = common.parent().unwrap_or(root);
     let project = crate::discovery::project(&common).unwrap_or_default();
@@ -93,7 +94,7 @@ pub fn inspect(root: &Path) -> Result<Tree> {
         identity: identity(&meta),
         ..Default::default()
     };
-    ensure!(!t.reference().is_empty(), "缺少 HEAD");
+    ensure!(!t.reference().is_empty(), tr("缺少 HEAD"));
     t.tag = Tag::load(&t.git, &t.reference());
     t.task = t
         .tag
@@ -295,7 +296,7 @@ fn registrations(common: &Path) -> Result<Vec<(PathBuf, PathBuf)>> {
         let mut dot = PathBuf::new();
         for part in admin.join(target.trim_end()).components() {
             if part == std::path::Component::ParentDir {
-                ensure!(dot.pop(), "无效的工作树登记");
+                ensure!(dot.pop(), tr("无效的工作树登记"));
             } else {
                 dot.push(part);
             }
@@ -310,14 +311,14 @@ fn registrations(common: &Path) -> Result<Vec<(PathBuf, PathBuf)>> {
 }
 
 pub fn check_link(t: &Tree, s: &Settings) -> Result<()> {
-    ensure!(t.in_scope(s), "工作树已退出扫描范围");
+    ensure!(t.in_scope(s), tr("工作树已退出扫描范围"));
     if s.includes(&t.path) {
         return Ok(());
     }
     if let Some(path) = &t.container {
         ensure!(
             path != &t.path && dunce::canonicalize(path)? == *path,
-            "关联目录已变化"
+            tr("关联目录已变化")
         );
         let mut parent = inspect(path)?;
         parent.via.clone_from(&t.via);
@@ -327,17 +328,17 @@ pub fn check_link(t: &Tree, s: &Settings) -> Result<()> {
         .via
         .as_ref()
         .filter(|p| s.linked && s.includes(p))
-        .ok_or_else(|| anyhow::anyhow!("工作树已退出扫描范围"))?;
+        .ok_or_else(|| anyhow::anyhow!(tr("工作树已退出扫描范围")))?;
     ensure!(
         dunce::canonicalize(via)? == *via && inspect(via)?.common == t.common,
-        "原扫描位置已变化"
+        tr("原扫描位置已变化")
     );
     ensure!(
         registrations(&t.common)?
             .iter()
             .any(|(root, admin)| admin == &t.git
                 && dunce::canonicalize(root).ok().as_ref() == Some(&t.path)),
-        "工作树登记已失效"
+        tr("工作树登记已失效")
     );
     Ok(())
 }
@@ -402,9 +403,11 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
         let entries = match registrations(&common) {
             Ok(v) => v,
             Err(e) => {
-                report
-                    .errors
-                    .push(format!("无法读取工作树登记 · {} · {e}", via.display()));
+                report.errors.push(tr_format!(
+                    "无法读取工作树登记 · {} · {e}",
+                    "Cannot read worktree registration · {} · {e}",
+                    via.display()
+                ));
                 continue;
             }
         };
@@ -418,7 +421,7 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
             }
             let verified = (|| -> Result<Tree> {
                 let root = dunce::canonicalize(&path)?;
-                ensure!(root == path, "登记指向不同位置");
+                ensure!(root == path, tr("登记指向不同位置"));
                 if let Some(old) = reuse.and_then(|r| r.unchanged(&path))
                     && old.git == admin
                     && old.common == common
@@ -428,7 +431,7 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
                     return Ok(old.clone());
                 }
                 let mut t = inspect(&root)?;
-                ensure!(t.common == common && t.git == admin, "仓库或登记不匹配");
+                ensure!(t.common == common && t.git == admin, tr("仓库或登记不匹配"));
                 t.via = Some(via.clone());
                 external_files(&mut t, s);
                 Ok(t)
@@ -439,9 +442,11 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
                         report.trees.push(t)
                     }
                 }
-                Err(e) => report
-                    .errors
-                    .push(format!("关联工作树 · {} · {e}", path.display())),
+                Err(e) => report.errors.push(tr_format!(
+                    "关联工作树 · {} · {e}",
+                    "Linked worktree · {} · {e}",
+                    path.display()
+                )),
             }
         }
     }
@@ -462,9 +467,11 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
         // Limit discovery to verified worktree directories. Do not follow links,
         // visit siblings, descend into Git internals, or chain more registrations.
         if anchor.parent().is_none() || anchor == crate::config::home_dir() {
-            report
-                .errors
-                .push(format!("跳过过大的关联目录 · {}", anchor.display()));
+            report.errors.push(tr_format!(
+                "跳过过大的关联目录 · {}",
+                "Skipped large linked folder · {}",
+                anchor.display()
+            ));
             continue;
         }
         let mut candidates = Vec::new();
@@ -506,8 +513,9 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
                     Ok(e) if e.file_type().is_dir() => {
                         report.visited += 1;
                         if report.visited - before > 50_000 {
-                            report.errors.push(format!(
+                            report.errors.push(tr_format!(
                                 "关联目录超过 5 万个子目录，请指定更小范围 · {}",
+                                "Over 50,000 subfolders. Narrow the scan scope · {}",
                                 anchor.display()
                             ));
                             break;
@@ -543,9 +551,11 @@ fn add_registered(report: &mut Report, s: &Settings, cancel: &AtomicBool, reuse:
                     external_files(&mut t, s);
                     report.trees.push(t);
                 }
-                Err(e) => report
-                    .errors
-                    .push(format!("嵌套仓库 · {} · {e}", path.display())),
+                Err(e) => report.errors.push(tr_format!(
+                    "嵌套仓库 · {} · {e}",
+                    "Nested repo · {} · {e}",
+                    path.display()
+                )),
             }
         }
     }
@@ -763,9 +773,11 @@ fn walk(
             continue;
         }
         if !root.is_dir() || dunce::canonicalize(&root).ok().as_ref() != Some(&root) {
-            report
-                .errors
-                .push(format!("目录不可用 · {}", root.display()));
+            report.errors.push(tr_format!(
+                "目录不可用 · {}",
+                "Folder unavailable · {}",
+                root.display()
+            ));
             continue;
         }
         if seen.iter().any(|p: &PathBuf| root.starts_with(p)) {

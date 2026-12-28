@@ -1,6 +1,6 @@
 [package]
 name = "grove"
-version = "0.14.0"
+version = "0.14.1"
 edition = "2024"
 description = "A native Git worktree and task navigator for macOS and Windows"
 repository = "https://github.com/zhongyueming1121/grove"

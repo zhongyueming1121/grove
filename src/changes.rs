@@ -1,6 +1,7 @@
 //! Local evidence only. A remote tracking branch can move on fetch or push,
 //! and a linked checkout can start from an already populated feature branch.
 use crate::model::Tree;
+use crate::{i18n::tr, tr_format};
 use git2::{Oid, Repository, RepositoryOpenFlags, Status, StatusOptions};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -20,9 +21,9 @@ impl Changes {
 
     pub fn badge(self) -> Option<&'static str> {
         if self.has_pending() {
-            Some("未提交")
+            Some(tr("未提交"))
         } else if self.committed == Some(true) {
-            Some("已提交")
+            Some(tr("已提交"))
         } else {
             None
         }
@@ -30,14 +31,14 @@ impl Changes {
 
     pub fn detail(self) -> String {
         let local = match self.pending {
-            Some(0) => "工作区干净".to_owned(),
-            Some(n) => format!("{n} 项未提交"),
-            None => "工作区状态未知".to_owned(),
+            Some(0) => tr("工作区干净").to_owned(),
+            Some(n) => tr_format!("{n} 项未提交", "{n} uncommitted"),
+            None => tr("工作区状态未知").to_owned(),
         };
         match self.committed {
-            Some(true) => format!("已提交 · {local}"),
+            Some(true) => tr_format!("已提交 · {local}", "Committed · {local}"),
             Some(false) => local,
-            None => format!("{local} · 提交记录未知"),
+            None => tr_format!("{local} · 提交记录未知", "{local} · History unknown"),
         }
     }
 }

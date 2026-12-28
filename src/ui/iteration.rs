@@ -49,7 +49,7 @@ impl Grove {
         row().gap(self.unit(5.)).text_color(rgb(color)).child(
             row()
                 .id(id)
-                .aria_label(format!("编辑迭代 · {label}"))
+                .aria_label(tr_format!("编辑迭代 · {label}", "Edit iteration · {label}"))
                 .min_w_0()
                 .gap(self.unit(5.))
                 .cursor_pointer()
@@ -63,7 +63,7 @@ impl Grove {
 
     pub(super) fn open_iteration(&mut self, task: bool, w: &mut Window, cx: &mut Cx) {
         if self.scan.is_some() {
-            self.toast("工作树正在核对，完成后再编辑", cx);
+            self.toast(tr("工作树正在核对，完成后再编辑"), cx);
             return;
         }
         let trees: Vec<_> = if task {
@@ -160,7 +160,7 @@ impl Grove {
                         let latest = Tag::load(&t.git, &t.reference());
                         // Retrying a previous selection must not silently move the write to another task.
                         if latest.valid().map(|l| &l.task_id) != t.tag.valid().map(|l| &l.task_id) {
-                            return (i, t, Err("标签归属已变化，请关闭并刷新".to_owned()));
+                            return (i, t, Err(tr("标签归属已变化，请关闭并刷新").to_owned()));
                         }
                         t.tag = latest;
                     }
@@ -195,7 +195,7 @@ impl Grove {
                     }
                 }
                 if retry {
-                    e.message = "请核对重新载入的值，再保存。".into();
+                    e.message = tr("请核对重新载入的值，再保存。").into();
                 }
                 cx.notify();
             });
@@ -274,8 +274,12 @@ impl Grove {
             row()
                 .gap(self.unit(9.))
                 .child(
-                    self.muted(if e.task { "任务" } else { "工作树" })
-                        .w(self.unit(44.)),
+                    self.muted(if e.task {
+                        tr("任务")
+                    } else {
+                        tr("工作树")
+                    })
+                    .w(self.unit(44.)),
                 )
                 .child(text(&e.title).font_weight(FontWeight::SEMIBOLD).flex_1()),
         );
@@ -284,7 +288,7 @@ impl Grove {
                 .gap(self.unit(8.))
                 .mt(self.unit(7.))
                 .flex_none()
-                .child(self.muted("修改为").w(self.unit(45.)))
+                .child(self.muted(tr("修改为")).w(self.unit(45.)))
                 .when(!e.clear, |d| {
                     d.child(flex().child(self.field(0)))
                         .when(!choices.is_empty(), |d| {
@@ -292,7 +296,7 @@ impl Grove {
                                 "iteration-value",
                                 choices,
                                 selected,
-                                "已有迭代".into(),
+                                tr("已有迭代").into(),
                                 96.,
                                 cx,
                             ))
@@ -300,7 +304,7 @@ impl Grove {
                 })
                 .when(e.clear, |d| {
                     d.child(
-                        text("移除 iteration 字段，恢复自动识别")
+                        text(tr("移除 iteration 字段，恢复自动识别"))
                             .flex_1()
                             .text_color(rgb(p[5])),
                     )
@@ -309,9 +313,9 @@ impl Grove {
                     self.btn(
                         "iteration-clear",
                         if e.clear {
-                            "取消清除"
+                            tr("取消清除")
                         } else {
-                            "清除指定"
+                            tr("清除指定")
                         },
                         false,
                         cx,
@@ -322,7 +326,11 @@ impl Grove {
         if !e.task && e.rows.len() > 1 {
             page = page.child(self.checkbox(
                 "iteration-sync",
-                &format!("同步修改同一任务的工作树（共 {} 棵）", e.rows.len()),
+                &tr_format!(
+                    "同步修改同一任务的工作树（共 {} 棵）",
+                    "Also update worktrees in this task ({} total)",
+                    e.rows.len()
+                ),
                 e.sync,
                 cx,
             ));
@@ -335,9 +343,13 @@ impl Grove {
                     .mt(self.unit(6.))
                     .flex_none()
                     .child(self.muted(if rows.len() > 1 {
-                        format!("应用范围    已选 {selected} / {}", rows.len())
+                        tr_format!(
+                            "应用范围    已选 {selected} / {}",
+                            "Scope    {selected} / {} selected",
+                            rows.len()
+                        )
                     } else {
-                        "当前工作树".to_owned()
+                        tr("当前工作树").to_owned()
                     }))
                     .child(flex())
                     .when(rows.len() > 1 && editable > 0, |d| {
@@ -345,9 +357,9 @@ impl Grove {
                             self.btn(
                                 "iteration-all",
                                 if selected == editable {
-                                    "取消全选"
+                                    tr("取消全选")
                                 } else {
-                                    "全选"
+                                    tr("全选")
                                 },
                                 false,
                                 cx,
@@ -360,29 +372,33 @@ impl Grove {
         for (i, r) in rows.iter().enumerate() {
             let t = &r.tree;
             let (value, source) = t.iteration(self.prefs.prefix);
-            let current = if value.is_empty() { "未指定" } else { value };
+            let current = if value.is_empty() {
+                tr("未指定")
+            } else {
+                value
+            };
             let mut source = if !t.tag.explicit_iteration().is_empty() {
-                "元数据"
+                tr("元数据")
             } else {
                 source
             };
             if matches!(t.tag, Tag::Missing) {
                 source = if value.is_empty() {
-                    "无标签"
+                    tr("无标签")
                 } else {
-                    "分支前缀 · 无标签"
+                    tr("分支前缀 · 无标签")
                 };
             }
             let preview = if e.clear {
                 let it = t.inferred_iteration(self.prefs.prefix).0;
-                if it.is_empty() { "未指定" } else { it }
+                if it.is_empty() { tr("未指定") } else { it }
             } else {
                 input_value
             };
             let change =
                 r.checked && r.changes((!e.clear).then_some(input_value)) && !preview.is_empty();
             let status = if r.saved {
-                format!("已保存 · {current}")
+                tr_format!("已保存 · {current}", "Saved · {current}")
             } else if change {
                 format!("{current}  →  {preview}")
             } else {
@@ -481,8 +497,9 @@ impl Grove {
             .any(|r| r.checked && matches!(r.tree.tag, Tag::Missing))
             && !e.clear
         {
-            page =
-                page.child(self.muted("无标签时只记录版本、当前 Git 引用和迭代，任务描述待补标。"));
+            page = page.child(self.muted(tr(
+                "无标签时只记录版本、当前 Git 引用和迭代，任务描述待补标。",
+            )));
         }
         page = page.child(
             div()
@@ -490,9 +507,9 @@ impl Grove {
                 .text_color(rgb(p[3]))
                 .mt(self.unit(3.))
                 .child(if e.clear && self.prefs.prefix {
-                    "清除后可回退到分支前缀。只修改本地标签，不改 Git 分支。"
+                    tr("清除后可回退到分支前缀。只修改本地标签，不改 Git 分支。")
                 } else {
-                    "只修改本地标签，不改 Git 分支。自动交付目标随迭代更新。"
+                    tr("只修改本地标签，不改 Git 分支。自动交付目标随迭代更新。")
                 }),
         );
         page
@@ -507,17 +524,17 @@ impl Grove {
             .filter(|r| r.checked && r.changes((!e.clear).then_some(value)))
             .count();
         let status = if e.loading || self.scan.is_some() {
-            "正在核对标签…".into()
+            tr("正在核对标签…").into()
         } else if e.saving {
-            "正在保存…".into()
+            tr("正在保存…").into()
         } else if !e.message.is_empty() {
             e.message.clone()
         } else if !e.clear && value.is_empty() {
-            "输入或选择迭代".into()
+            tr("输入或选择迭代").into()
         } else if count == 0 {
-            "没有需要修改的工作树".into()
+            tr("没有需要修改的工作树").into()
         } else {
-            format!("将修改 {count} 棵工作树")
+            tr_format!("将修改 {count} 棵工作树", "Will update {count} worktrees")
         };
         row()
             .gap(self.unit(8.))
@@ -535,7 +552,7 @@ impl Grove {
                 !disabled && e.shown().iter().any(|r| !r.error.is_empty()),
                 |d| {
                     d.child(
-                        self.btn("iteration-retry", "重新核对", false, cx)
+                        self.btn("iteration-retry", tr("重新核对"), false, cx)
                             .text_color(rgb(self.pal[5])),
                     )
                 },
@@ -543,15 +560,15 @@ impl Grove {
             .child(self.btn(
                 "escape",
                 if e.rows.iter().any(|r| r.saved) {
-                    "完成"
+                    tr("完成")
                 } else {
-                    "取消"
+                    tr("取消")
                 },
                 false,
                 cx,
             ))
             .child(
-                self.btn("iteration-save", "保存修改", true, cx)
+                self.btn("iteration-save", tr("保存修改"), true, cx)
                     .px(self.unit(15.))
                     .when(
                         disabled || count == 0 || (!e.clear && value.is_empty()),
@@ -582,7 +599,7 @@ impl Grove {
             .filter_map(|(i, r)| Some((i, r.snapshot.clone()?)))
             .collect::<Vec<_>>();
         if writes.is_empty() {
-            e.message = "没有需要修改的工作树".into();
+            e.message = tr("没有需要修改的工作树").into();
             return;
         }
         // A scan that was already running when the sheet opened may have
@@ -593,7 +610,7 @@ impl Grove {
                 t.path == prior.path && !t.unverified && t.task_identity == prior.task_identity
             })
         }) {
-            e.message = "任务成员已变化，请关闭后重新编辑".into();
+            e.message = tr("任务成员已变化，请关闭后重新编辑").into();
             return;
         }
         e.saving = true;
@@ -639,9 +656,13 @@ impl Grove {
                         }
                     }
                     let failures = e.shown().iter().filter(|r| !r.error.is_empty()).count();
-                    let summary = format!("已更新 {saved} 棵工作树");
+                    let summary =
+                        tr_format!("已更新 {saved} 棵工作树", "Updated {saved} worktrees");
                     if failures > 0 {
-                        e.message = format!("{summary}，{failures} 棵需核对");
+                        e.message = tr_format!(
+                            "{summary}，{failures} 棵需核对",
+                            "{summary}, {failures} need review"
+                        );
                         v.sheet_scroll.set_offset(Point::default());
                     } else {
                         v.cancel_iteration(w, cx);

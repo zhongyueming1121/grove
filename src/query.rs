@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::{
     config::{Settings, TaskInfo},
     model::Tree,
@@ -38,7 +39,7 @@ fn search_text(t: &Tree, s: &Settings) -> String {
             }
         });
     format!(
-        "{} {} {} {} {} {} {} {} {} {} {} {} {}",
+        "{} {} {} {} {} {} {} {} {} {} {} {} {} {}",
         info,
         t.iteration(s.prefix).0,
         t.title(),
@@ -51,15 +52,19 @@ fn search_text(t: &Tree, s: &Settings) -> String {
         t.task,
         label,
         t.language(s),
+        crate::i18n::project_type(t.language(s)),
         t.modules.join(" ")
     )
     .to_lowercase()
 }
 
 pub fn searches_changes(query: &str) -> bool {
-    query
-        .split_whitespace()
-        .any(|term| matches!(term, "有改动" | "已提交" | "未提交"))
+    query.split_whitespace().any(|term| {
+        matches!(
+            term.to_ascii_lowercase().as_str(),
+            "有改动" | "已提交" | "未提交" | "changed" | "committed" | "uncommitted"
+        )
+    })
 }
 
 pub fn stamp(ts: Option<i64>, format: &str) -> String {
@@ -74,12 +79,12 @@ fn bound(input: &str, end: bool) -> Result<i64> {
             .unwrap()
     } else {
         NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M")
-            .map_err(|_| anyhow!("请填写日期，如 2026-12-25 18:30"))?
+            .map_err(|_| anyhow!(tr("请填写日期，如 2026-12-25 18:30")))?
     };
     let date = Local.from_local_datetime(&local);
     (if end { date.latest() } else { date.earliest() })
         .map(|t| t.timestamp() + if end { 59 } else { 0 })
-        .ok_or_else(|| anyhow!("本地时间无效"))
+        .ok_or_else(|| anyhow!(tr("本地时间无效")))
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Period {
@@ -93,7 +98,7 @@ pub enum Period {
 impl Period {
     pub fn custom(a: &str, b: &str) -> Result<Self> {
         let (a, b) = (bound(a, false)?, bound(b, true)?);
-        ensure!(a <= b, "开始时间必须早于结束时间");
+        ensure!(a <= b, tr("开始时间必须早于结束时间"));
         Ok(Self::Between(a, b))
     }
     pub fn matches(&self, stamp: Option<i64>, now: DateTime<Local>) -> bool {
@@ -115,11 +120,11 @@ impl Period {
     }
     pub fn title(&self) -> &'static str {
         match self {
-            Self::All => "全部时间",
-            Self::Week => "1 周内",
-            Self::Month => "1 个月内",
-            Self::Between(..) => "自定义",
-            Self::Unknown => "时间未知",
+            Self::All => tr("全部时间"),
+            Self::Week => tr("1 周内"),
+            Self::Month => tr("1 个月内"),
+            Self::Between(..) => tr("自定义"),
+            Self::Unknown => tr("时间未知"),
         }
     }
 }
@@ -242,9 +247,9 @@ pub fn group(t: &Tree, s: &Settings) -> String {
     };
     if v.is_empty() {
         if s.group == 3 {
-            "未标明"
+            tr("未标明")
         } else {
-            "未关联任务"
+            tr("未关联任务")
         }
         .to_owned()
     } else {
@@ -303,7 +308,7 @@ impl Filter {
             let iteration = match versions.len() {
                 0 => "",
                 1 => *versions.first().unwrap(),
-                _ => "多迭代",
+                _ => tr("多迭代"),
             };
             let stamp = members
                 .iter()
@@ -368,7 +373,7 @@ impl Filter {
                     continue;
                 }
                 let iteration = if h.versions.len() > 1 {
-                    "多迭代".into()
+                    tr("多迭代").into()
                 } else {
                     h.versions.first().cloned().unwrap_or_default()
                 };
@@ -441,7 +446,7 @@ impl Filter {
         for (n, (mut task, members)) in tasks.into_iter().enumerate() {
             if s.by_iteration {
                 let name = if task.iteration.is_empty() {
-                    "未指定迭代"
+                    tr("未指定迭代")
                 } else {
                     &task.iteration
                 };
@@ -584,9 +589,9 @@ impl Filter {
             }
         };
         query.split_whitespace().all(|term| match term {
-            "有改动" => t.changes.has_changes(),
-            "未提交" => t.changes.has_pending(),
-            "已提交" => t.changes.committed == Some(true),
+            "有改动" | "changed" => t.changes.has_changes(),
+            "未提交" | "uncommitted" => t.changes.has_pending(),
+            "已提交" | "committed" => t.changes.committed == Some(true),
             _ => text.contains(term),
         })
     }

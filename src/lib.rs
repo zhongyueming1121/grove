@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod discovery;
 pub mod hooks;
 pub mod hub;
+pub mod i18n;
 pub mod iteration;
 pub mod launcher;
 pub mod maintenance;

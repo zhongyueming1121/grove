@@ -1,4 +1,5 @@
 //! Task-scoped metadata only. Never import prompts, responses or previews.
+use crate::i18n::tr;
 mod providers;
 use anyhow::{Result, bail, ensure};
 pub use providers::*;
@@ -19,7 +20,7 @@ pub fn thread_id(input: &str) -> Result<String> {
                 8 | 13 | 18 | 23 => c == b'-',
                 _ => c.is_ascii_hexdigit(),
             }),
-        "请输入 Codex 会话链接或完整会话 ID"
+        tr("请输入 Codex 会话链接或完整会话 ID")
     );
     Ok(id.to_ascii_lowercase())
 }
@@ -126,7 +127,7 @@ impl Links {
         let name = name.trim();
         ensure!(
             name.chars().count() <= 100 && !name.chars().any(char::is_control),
-            "会话名称限 100 字且不能换行"
+            tr("会话名称限 100 字且不能换行")
         );
         if name.is_empty()
             && let Some(link) = self.saved.iter_mut().find(|l| l.id == id)
@@ -234,7 +235,7 @@ pub fn discover(home: &Path, roots: &[PathBuf]) -> Result<Vec<Match>> {
         .iter()
         .all(|k| cols.contains(*k))
     {
-        bail!("无法识别 Codex 会话索引");
+        bail!(tr("无法识别 Codex 会话索引"));
     }
     // The 'title' column can contain the entire first prompt, unlike 'name'.
     let name = if cols.contains("name") {
