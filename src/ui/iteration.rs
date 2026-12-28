@@ -279,7 +279,7 @@ impl Grove {
                     } else {
                         tr("工作树")
                     })
-                    .w(self.unit(44.)),
+                    .w(self.unit(if i18n::english() { 72. } else { 44. })),
                 )
                 .child(text(&e.title).font_weight(FontWeight::SEMIBOLD).flex_1()),
         );
@@ -288,7 +288,11 @@ impl Grove {
                 .gap(self.unit(8.))
                 .mt(self.unit(7.))
                 .flex_none()
-                .child(self.muted(tr("修改为")).w(self.unit(45.)))
+                .child(self.muted(tr("修改为")).w(self.unit(if i18n::english() {
+                    72.
+                } else {
+                    45.
+                })))
                 .when(!e.clear, |d| {
                     d.child(flex().child(self.field(0)))
                         .when(!choices.is_empty(), |d| {

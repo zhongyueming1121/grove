@@ -32,7 +32,11 @@ impl Grove {
             .flex_none()
             .px(self.unit(14.))
             .mb(self.unit(7.))
-            .child(self.muted(k).w(self.unit(39.)).flex_none())
+            .child(
+                self.muted(k)
+                    .w(self.unit(if i18n::english() { 78. } else { 39. }))
+                    .flex_none(),
+            )
             .child(
                 flex()
                     .id(SharedString::from(format!("detail-{k}")))
@@ -156,7 +160,7 @@ impl Grove {
             };
             meta = meta.child(
                 self.meta(
-                    tr("任务"),
+                    if i18n::english() { "Task" } else { "任务" },
                     &t.task,
                     row()
                         .flex_wrap()

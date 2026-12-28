@@ -711,7 +711,7 @@ impl Grove {
                 "phases",
                 opts,
                 f.phase.map_or(0, |i| i + 1),
-                if i18n::english() && available > 700. {
+                if i18n::english() && f.phase.is_some() && available > 700. {
                     108.
                 } else if available > 630. {
                     88.
@@ -788,7 +788,7 @@ impl Grove {
                     .hover(move |d| d.bg(rgb(p[4])))
                     .text_size(self.unit(11.5))
                     .text_color(rgb(tint))
-                    .when(available > 495., |d| {
+                    .when(available > if i18n::english() { 720. } else { 495. }, |d| {
                         d.children(glyph.map(|g| icon(g, tint, l.z * 0.93)))
                     })
                     .child(text(label))
@@ -806,7 +806,7 @@ impl Grove {
                     .bg(rgb(p[4]))
                     .mx(self.unit(3.)),
             );
-            if available > 690. {
+            if available > if i18n::english() { 870. } else { 690. } {
                 top = top.child(
                     self.btn("batch-start", tr("批量删除"), false, cx)
                         .text_size(self.unit(11.5))

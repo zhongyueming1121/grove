@@ -176,7 +176,11 @@ impl Grove {
                         d.child(self.muted(tr("仓库")).w(self.unit(160.)))
                     })
                     .when(!compact, |d| {
-                        d.child(self.muted(tr("建议")).w(self.unit(60.)))
+                        d.child(self.muted(tr("建议")).w(self.unit(if i18n::english() {
+                            82.
+                        } else {
+                            60.
+                        })))
                     })
                     .child(
                         self.muted(tr("最近提交"))
@@ -350,7 +354,7 @@ impl Grove {
                             ""
                         })
                         .text_color(rgb(if c.selectable { p[5] } else { p[3] }))
-                        .w(self.unit(60.))
+                        .w(self.unit(if i18n::english() { 82. } else { 60. }))
                         .flex_none(),
                     )
                 })
