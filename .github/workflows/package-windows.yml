@@ -1,0 +1,45 @@
+name: Package Windows x64
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare Windows SDK and WiX 3.14.1
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "$([Environment]::GetFolderPath('ProgramFilesX86'))\Windows Kits\10\bin" -Directory |
+            Sort-Object Name -Descending |
+            Where-Object { (Test-Path "$_\x64\rc.exe") -and (Test-Path "$_\x64\fxc.exe") } |
+            Select-Object -First 1
+          if (!$sdk) { throw 'Missing Windows SDK tools' }
+          "$sdk\x64" >> $env:GITHUB_PATH
+          $zip = "$env:RUNNER_TEMP\wix.zip"
+          Invoke-WebRequest 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31') {
+            throw 'WiX checksum mismatch'
+          }
+          Expand-Archive $zip "$env:RUNNER_TEMP\wix"
+          "RUSTFLAGS=--remap-path-prefix=$env:GITHUB_WORKSPACE=/src --remap-path-prefix=$env:USERPROFILE=/build" >> $env:GITHUB_ENV
+      - name: Build and validate the installer
+        shell: pwsh
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          ./package-windows.ps1 -WixBin "$env:RUNNER_TEMP\wix"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Grove-windows-x64
+          path: dist/Grove-windows-x64.msi*
+          if-no-files-found: error
+          retention-days: 1
